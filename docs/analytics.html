@@ -6,8 +6,8 @@
 <title>Creator Analytics</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text x=%2250%22 y=%2254%22 text-anchor=%22middle%22 dominant-baseline=%22middle%22 font-size=%2280%22>❄️</text></svg>">
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="style.css?v=202612212348">
-<link rel="stylesheet" href="thermal.css?v=202612212348">
+<link rel="stylesheet" href="style.css?v=202612212353">
+<link rel="stylesheet" href="thermal.css?v=202612212353">
 <script>try{if(localStorage.getItem("bg")==="static")document.documentElement.classList.add("bg-static")}catch(e){}</script>
 </head>
 <body>
@@ -20,14 +20,6 @@
   <section class="kpis glass" id="kpis"></section>
   <nav class="jump" id="jump" aria-label="Jump to a section"></nav>
 
-  <h2>When to post</h2>
-  <p class="lede" id="wklede"></p>
-  <div class="glass panel" id="wk"></div>
-
-  <h2>What your audience responds to</h2>
-  <p class="lede" id="tglede"></p>
-  <div class="glass panel bars" id="tags"></div>
-
   <h2>Summary by period</h2>
   <p class="lede">Everything Instagram counted on your account in each period, including stories and days you didn't post.</p><details class="how"><summary>How this is counted</summary>Views and engagement cover all reels, posts and stories, so days you didn't post still show numbers. Videos and likes are for the videos you posted in that period. Before daily tracking started, views fall back to those videos, and followers show a dash.</details>
   <div class="seg" role="group" aria-label="Breakdown" id="gran">
@@ -36,8 +28,16 @@
   <div class="glass panel" id="pchart"></div>
   <div class="glass" id="ptable"></div>
 
+  <h2>When to post</h2>
+  <p class="lede" id="wklede"></p>
+  <div class="glass panel" id="wk"></div>
+
+  <h2>What your audience responds to</h2>
+  <p class="lede" id="tglede"></p>
+  <div class="glass panel bars" id="tags"></div>
+
   <h2>Posting calendar</h2>
-  <p class="lede">Each day shows how many times you posted. Tap a day to list what you posted, or pick a date range below.</p>
+  <p class="lede">Each day shows how many times you posted. Tap a day to list what you posted, or pick a date range under the calendar.</p>
   <div class="calbar">
     <div class="seg" role="group" aria-label="Show" id="kindseg"><button aria-pressed="true" data-k="all">Total</button><button aria-pressed="false" data-k="reel">Reels</button><button aria-pressed="false" data-k="post">Posts</button><button aria-pressed="false" data-k="story">Stories</button></div>
     <div class="seg" role="group" aria-label="View" id="spanseg"><button aria-pressed="true" data-s="3">3 months</button><button aria-pressed="false" data-s="1">1 month</button></div>
@@ -47,11 +47,12 @@
   <div class="minis" id="minis"></div>
   <div class="summary" id="msum"></div>
 
-  <h2 id="rangeh">In a range</h2>
+  <h2 id="rangeh">Posts and reels</h2>
+  <p class="lede">Everything you posted. Tap one for its first 24 hours, first week and totals.</p>
   <div class="controls range">
     <label class="f">Date range<select id="preset">
-      <option value="shown">Shown months</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
-      <option value="90">Last 90 days</option><option value="all">All time</option><option value="custom">Custom dates</option></select></label>
+      <option value="all">All time</option><option value="shown">Months in the calendar</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
+      <option value="90">Last 90 days</option><option value="custom">Custom dates</option></select></label>
     <label class="f">Sort by<select id="sort"></select></label>
     <label class="f cd">From<input type="date" id="from"></label>
     <label class="f cd">To<input type="date" id="to"></label>
@@ -71,12 +72,9 @@
   <div class="glass" id="adlist" style="margin-top:14px"></div>
   </section>
 
-  <h2>All reels</h2>
-  <p class="lede">Newest first. Tap a reel for its first 24 hours, first week and totals.</p>
-  <div class="glass" id="list"></div>
   <div class="foot">Data from the Instagram API, refreshed by the daily sync.</div>
 </div>
-<script src="data.js?v=202612212348"></script>
+<script src="data.js?v=202612212353"></script>
 <script>
 if (!window.DATA || (!DATA.reels.length && !DATA.followers.length)) {
   document.addEventListener("DOMContentLoaded", () => {
@@ -90,7 +88,7 @@ if (!window.DATA || (!DATA.reels.length && !DATA.followers.length)) {
   window.__EMPTY = true;
 }
 </script>
-<script src="common.js?v=202612212348"></script>
+<script src="common.js?v=202612212353"></script>
 <script>
 if (!window.__EMPTY) {
 mark("an");
@@ -328,6 +326,12 @@ const addDays = (key, n) => { const d = new Date(key + "T12:00"); d.setDate(d.ge
 const nice = k => fmtDate(k + "T12:00", { month: "short", day: "numeric", year: "numeric" });
 const what = r => r.kind === "post" ? (r.media_type === "CAROUSEL_ALBUM" ? "Carousel" : "Post") : "Reel";
 
+const rowHead = name => `<div class="rl head"><span>${name}</span><span class="n">${HAS_VIEWS ? "Views" : "Likes"}</span><span class="n">${HAS_VIEWS ? "Engagement" : "Comments"}</span><span class="n hide-sm">${HAS_VIEWS ? "Watch" : "Shares"}</span></div>`;
+const postRow = r => `<button class="rl" onclick="openReel('${r.id}')"><span class="t">${esc(r.title)}${r.trial ? '<span class="tag">Trial</span>' : ""}${r.ad ? `<span class="tag">Ad${r.brand ? ": " + esc(r.brand) : ""}</span>` : ""}
+    <small>${what(r) === "Reel" ? "" : what(r) + ", "}${fmtDate(r.posted, { month: "short", day: "numeric", year: "numeric" })}, ${fmtTime(r.posted)}</small></span>
+    <span class="n">${fmt(val(r))}</span><span class="n">${HAS_VIEWS ? pct(r.total.engagement) : fmt(r.total.comments)}</span>
+    <span class="n hide-sm">${HAS_VIEWS ? (r.total.watch_s != null ? r.total.watch_s + "s" : "n/a") : fmt(r.total.shares)}</span></button>`;
+
 function renderRange() {
   const p = $("preset").value;
   document.querySelectorAll(".cd").forEach(el => el.style.display = p === "custom" ? "" : "none");
@@ -343,10 +347,11 @@ function renderRange() {
     likes: r => -(r.total.likes ?? -1), comments: r => -(r.total.comments ?? -1), replies: r => -(r.replies ?? -1) }[$("sort").value];
   const list = items().filter(r => r.date >= from && r.date <= to).sort((a, b) => get(a) - get(b));
   const tot = list.map(r => val(r)).filter(v => v != null).reduce((x, y) => x + y, 0);
-  $("rangeh").textContent = { all: "Posts and reels", reel: "Reels", post: "Posts", story: "Stories" }[kind] + " in a range";
+  $("rangeh").textContent = { all: "Posts and reels", reel: "Reels", post: "Posts", story: "Stories" }[kind];
   $("rsum").innerHTML = `<span><b>${list.length}</b>${NOUN[kind]}, ${esc(label)}</span><span><b>${fmt(tot)}</b>${MAIN_LABEL}</span>
     <span><b>${list.length ? fmt(tot / list.length) : 0}</b>${MAIN_LABEL} each on average</span>`;
   if (kind === "story") {
+    $("rlist").classList.remove("glass");
     showFew($("rlist"), list.map(s => `<div class="daycard">
       <div class="thumb sthumb">${s.thumb ? `<img src="${esc(s.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</div><div>
       <div class="when">${s.type === "VIDEO" ? "Video story" : "Photo story"}, ${fmtDate(s.posted, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} at ${fmtTime(s.posted)}</div>
@@ -354,12 +359,10 @@ function renderRange() {
       { empty: `<p class="lede">No stories in this range. Stories are saved from November 11, 2026 on.</p>` });
     return;
   }
-  showFew($("rlist"), list.map(r => `
-    <button class="daycard" onclick="openReel('${r.id}')">${thumb(r)}<div>
-      <div class="when">${what(r)}, ${fmtDate(r.posted, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} at ${fmtTime(r.posted)}${r.trial ? ", trial reel" : ""}${r.ad ? (r.brand ? ", ad for " + esc(r.brand) : ", ad") : ""}</div>
-      <div class="cap">${esc(r.caption || "No caption")}</div>
-      <div class="st"><b>${fmt(val(r))}</b> ${MAIN_LABEL}${r.total.engagement != null ? ` &nbsp; <b>${pct(r.total.engagement)}</b> engagement` : ` &nbsp; <b>${fmt(r.total.comments)}</b> comments`}</div>
-      <div class="go">View analytics</div></div></button>`), { empty: `<p class="lede">No ${NOUN[kind]} in this range.</p>` });
+  // Compact rows: title, then views, engagement and watch time
+  showFew($("rlist"), list.map(postRow), { head: rowHead(kind === "post" ? "Post" : kind === "reel" ? "Reel" : "Post or reel"), n: 10,
+    empty: `<p class="lede">No ${NOUN[kind]} in this range.</p>` });
+  $("rlist").classList.toggle("glass", list.length > 0);
 }
 
 const rerender = () => { renderCalendar(); renderRange(); };
@@ -387,14 +390,18 @@ const cellsWk = {}; settled.forEach(r => {
   const d = dt(r.posted), di = (d.getDay() + 6) % 7, h = d.getHours();
   const si = slots.findIndex(([, a, b]) => h >= a && h < b); (cellsWk[`${di}-${si}`] ||= []).push(val(r));
 });
-const meds = Object.values(cellsWk).map(med), hi = Math.max(...meds, 1), lo = Math.min(...meds, 0);
-$("wklede").textContent = `Median ${MAIN_LABEL} by when you posted (Pacific time). Brighter did better; blank means you haven't posted then.`;
+// One or two reels say little about a time slot, so those are faded and don't set the scale.
+const THIN = 3, solid = Object.values(cellsWk).filter(v => v.length >= THIN), anySolid = solid.length > 0;
+const meds = (anySolid ? solid : Object.values(cellsWk)).map(med), hi = Math.max(...meds, 1), lo = Math.min(...meds, 0);
+$("wklede").textContent = `Median ${MAIN_LABEL} by when you posted (Pacific time). Brighter did better; blank means you haven't posted then.` +
+  (Object.values(cellsWk).some(v => v.length < THIN) && anySolid ? ` Faded times have only one or two reels, so don't rely on them.` : "");
 $("wk").innerHTML = `<div class="wk"><span></span>${dows.map(d => `<span class="h">${d}</span>`).join("")}${slots.map(([name], si) =>
   `<span>${name}</span>` + dows.map((_, di) => {
     const v = cellsWk[`${di}-${si}`]; if (!v) return `<span class="c"></span>`;
-    const m = med(v), t = (m - lo) / ((hi - lo) || 1);
+    const m = med(v), t = (m - lo) / ((hi - lo) || 1), n = `${v.length} ${v.length === 1 ? "reel" : "reels"}`;
+    if (anySolid && v.length < THIN) return `<span class="c thin" title="${n}">${fmt(m)}</span>`;
     const bg = `color-mix(in srgb, #8FAF78 ${Math.round(10 + t * 90)}%, #1E2923)`;
-    return `<span class="c" style="background:${bg};color:${t > .6 ? "#0E1411" : "var(--mist)"}" title="${v.length} ${v.length === 1 ? "reel" : "reels"}">${fmt(m)}</span>`;
+    return `<span class="c" style="background:${bg};color:${t > .6 ? "#0E1411" : "var(--mist)"}" title="${n}">${fmt(m)}</span>`;
   }).join("")).join("")}</div>`;
 
 // ---------- hashtags ----------
@@ -428,12 +435,6 @@ $("tags").innerHTML = rows.length ? rows.slice(0, 3).map(tagRow).join("") +
     <span class="n">${fmt(val(r))}</span><span class="n">${HAS_VIEWS ? pct(r.total.engagement) : fmt(r.total.comments)}</span>
     <span class="n hide-sm">${HAS_VIEWS ? (r.total.watch_s != null ? r.total.watch_s + "s" : "n/a") : fmt(r.total.shares)}</span></button>`).join("");
 })();
-
-// ---------- all reels ----------
-showFew($("list"), R.map(r => `<button class="rl" onclick="openReel('${r.id}')"><span class="t">${esc(r.title)}${r.trial ? '<span class="tag">Trial</span>' : ""}${r.ad ? `<span class="tag">Ad${r.brand ? ": " + esc(r.brand) : ""}</span>` : ""}
-    <small>${fmtDate(r.posted, { month: "short", day: "numeric", year: "numeric" })}, ${fmtTime(r.posted)}</small></span>
-    <span class="n">${fmt(val(r))}</span><span class="n">${HAS_VIEWS ? pct(r.total.engagement) : fmt(r.total.comments)}</span>
-    <span class="n hide-sm">${HAS_VIEWS ? (r.total.watch_s != null ? r.total.watch_s + "s" : "n/a") : fmt(r.total.shares)}</span></button>`), { head: `<div class="rl head"><span>Reel</span><span class="n">${HAS_VIEWS ? "Views" : "Likes"}</span><span class="n">${HAS_VIEWS ? "Engagement" : "Comments"}</span><span class="n hide-sm">${HAS_VIEWS ? "Watch" : "Shares"}</span></div>`, n: 10 });
 }
 </script>
 </body>
