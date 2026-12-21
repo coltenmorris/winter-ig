@@ -189,12 +189,12 @@ function renderSummary(g) {
   // Instagram's account-wide daily totals (everything viewed that day, posted that day or not),
   // so days without a new video still have numbers. Before daily totals were tracked, they fall
   // back to the videos posted in the period.
-  const blank = () => ({ videos: 0, views: 0, likes: 0, inter: 0, aviews: 0, ainter: 0, adays: 0, idays: 0 });
+  const blank = () => ({ videos: 0, views: 0, likes: 0, inter: 0, aviews: 0, ainter: 0, adays: 0, idays: 0, net: 0, ndays: 0 });
   const P = {};
   R.forEach(r => { const k = periodKey(r.date, g), p = (P[k] ||= blank());
     p.videos++; p.views += r.total.views || 0; p.likes += r.total.likes || 0; p.inter += r.total.interactions || 0; });
   (D.daily || []).forEach(d => { if (d.views == null) return; const p = (P[periodKey(d.date, g)] ||= blank());
-    p.aviews += d.views; p.adays++; if (d.inter != null) { p.ainter += d.inter; p.idays++; } if (g === "day") p.net = d.net; });
+    p.aviews += d.views; p.adays++; if (d.inter != null) { p.ainter += d.inter; p.idays++; } if (d.net != null) { p.net += d.net; p.ndays++; } });
   D.followers.forEach(f => { const k = periodKey(f.date, g); (P[k] ||= blank()).followers = f.n; });
   let keys = Object.keys(P).sort().reverse();
   if (g === "day" && keys.length) {  // every calendar day, so a day with nothing saved shows as a row of dashes
@@ -203,6 +203,12 @@ function renderSummary(g) {
     all.forEach(k => P[k] ||= blank()); keys = all;
   }
   keys = keys.slice(0, { month: 24, week: 26, day: 45 }[g]);
+  // first day of a period, and how many days it has
+  const startOf = k => k.length === 7 ? k + "-01" : k;
+  const daysIn = k => g === "day" ? 1 : g === "week" ? 7 : new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
+  // A period that began before daily tracking has only some of its days, so it uses its videos instead.
+  const firstDaily = ((D.daily || []).find(d => d.views != null) || {}).date || "9999";
+  Object.keys(P).forEach(k => { if (startOf(k) < firstDaily) P[k].adays = 0; });
   const viewsOf = p => p.adays ? p.aviews : (HAS_VIEWS && p.videos ? p.views : null);
   const engOf = p => p.adays && p.idays === p.adays && p.aviews ? p.ainter / p.aviews : (p.videos && p.views ? p.inter / p.views : null);
   const dash = `<span class="na">-</span>`;
@@ -212,10 +218,10 @@ function renderSummary(g) {
   const nHidden = keys.filter(isOldEmpty).length;
   const rows = keys.map((k, i) => {
     const p = P[k], prev = keys.slice(i + 1).map(x => P[x].followers).find(v => v != null), v = viewsOf(p), e = engOf(p);
-    // By day, the change is Instagram's own count for that day. Saved totals are only compared with the
-    // day right before, so a gap in the saved days never shows as one day's gain.
+    // The change is Instagram's own count when it covers every day of the period. Otherwise saved totals
+    // are compared; by day only with the day right before, so a gap never shows as one day's gain.
     const near = g !== "day" || (keys[i + 1] && P[keys[i + 1]].followers != null);
-    const gain = p.net != null ? p.net : p.followers != null && prev != null && near ? p.followers - prev : 0;
+    const gain = p.ndays === daysIn(k) ? p.net : p.followers != null && prev != null && near ? p.followers - prev : 0;
     const fc = gain ? `<small>${gain > 0 ? "+" : ""}${gain.toLocaleString()}</small>` : "";
     return `<div class="ps${isOldEmpty(k) ? " old-empty" : ""}"><span>${periodLabel(k, g)}</span><span class="n hide-sm">${p.videos}</span>
       <span class="n">${v != null ? fmt(v) : dash}</span><span class="n hide-sm">${p.videos ? fmt(p.likes) : dash}</span>
