@@ -88,12 +88,15 @@ function renderBoard(w) {
   // change vs the window before (only with at least 3 reels to compare)
   const pp = prevPool(w), enough = pp.length >= 3, vs = `vs the ${w} days before (${pp.length} reels)`;
   const pe = enough ? avg(pp.map(r => r.total && r.total.engagement).filter(v => v != null)) : null;
+  // for all time the two view totals are nearly the same number, so only one is shown
+  const showTotal = w !== "all" || views == null;
+  document.getElementById("board").classList.toggle("five", showTotal);
   document.getElementById("board").innerHTML = `
   <div><div class="v">${ms.length ? fmt(avg(ms)) : "n/a"}</div>${w !== "all" ? viewsChg(pool, pp, w) : ""}<div class="k">Average ${MAIN_LABEL} per reel, ${label}</div></div>
   ${HAS_VIEWS ? `<div><div class="v">${es.length ? pct(avg(es)) : "n/a"}</div>${es.length ? chg(avg(es), pe, vs, { pts: true }) : ""}<div class="k">Engagement rate, ${label}</div></div>`
               : `<div><div class="v">${pool.length}</div><div class="k">Reels published, ${label}</div></div>`}
   <div><div class="v">${views != null ? fmt(views) : "n/a"}</div><div class="k">${viewsLabel}</div></div>
-  <div><div class="v">${fmt(total)}</div><div class="k">Total ${MAIN_LABEL} across reels</div></div>
+  ${showTotal ? `<div><div class="v">${fmt(total)}</div><div class="k">Total ${MAIN_LABEL} across reels</div></div>` : ""}
   <div><div class="v">${fmt(Math.max(...R.map(r => val(r) ?? 0)))}</div><div class="k">${MAIN_LABEL[0].toUpperCase() + MAIN_LABEL.slice(1)} on top reel</div></div>`;
   document.querySelectorAll("#winseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.w === w));
 }

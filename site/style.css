@@ -352,3 +352,13 @@ h2[id] { scroll-margin-top: 24px; }
 .chg.up { color: var(--fern); } .chg.down { color: var(--lamp); } .chg.flat { color: var(--stone); font-weight: 500; }
 .chg span[aria-hidden] { font-size: .7rem; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Phones: 16px fields (smaller ones make iPhones zoom in) and 40px tap areas */
+@media (max-width: 760px) {
+  select, input[type="date"] { font-size: 16px; }
+  nav.top { margin-top: -9px; padding-bottom: 5px; }
+  nav.top a:not([hidden]) { display: inline-flex; align-items: center; min-height: 40px; }
+  details.how summary, details.more summary { padding: 9px 0; }
+  .bgswitch { min-height: 40px; }
+  #jump a { display: inline-flex; align-items: center; min-height: 40px; }
+}
