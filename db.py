@@ -55,6 +55,10 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH)
     conn.executescript(SCHEMA)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(account_daily)")}
+    for c in ("follows", "unfollows"):  # added after the first databases were made
+        if c not in cols:
+            conn.execute(f"ALTER TABLE account_daily ADD COLUMN {c} INTEGER")
     return conn
 
 
@@ -110,8 +114,10 @@ def upsert_account_daily(conn, date: str, d: dict):
     if not d:
         return
     conn.execute(
-        "INSERT OR REPLACE INTO account_daily VALUES (?,?,?,?,?)",
-        (date, d.get("reach"), d.get("views"), d.get("accounts_engaged"), d.get("total_interactions")),
+        "INSERT OR REPLACE INTO account_daily(captured_date, reach, views, accounts_engaged, total_interactions, "
+        "follows, unfollows) VALUES (?,?,?,?,?,?,?)",
+        (date, d.get("reach"), d.get("views"), d.get("accounts_engaged"), d.get("total_interactions"),
+         d.get("follows"), d.get("unfollows")),
     )
 
 

@@ -127,7 +127,8 @@ def build():
     followers = [{"date": r["captured_date"], "n": r["followers"]}
                  for r in conn.execute("SELECT captured_date, followers FROM account_snapshots ORDER BY captured_date")]
     daily = [{"date": r["captured_date"], "views": r["views"], "reach": r["reach"],
-              "inter": r["total_interactions"]}
+              "inter": r["total_interactions"],
+              "net": r["follows"] - (r["unfollows"] or 0) if r["follows"] is not None else None}
              for r in conn.execute("SELECT * FROM account_daily ORDER BY captured_date")]
     all_demo = {}
     for r in conn.execute("SELECT breakdown, label, value FROM demographics"):

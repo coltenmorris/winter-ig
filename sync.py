@@ -90,16 +90,7 @@ def run_sync(log=print, include_photos: bool = True) -> int:
     me = client.me()
     db.upsert_account(conn, today, me)
     db.save_profile(conn, me)
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
-    db.upsert_account_daily(conn, yesterday, client.account_daily())
-    # Fill any of the last 45 days a sync missed (GitHub sometimes skips or delays scheduled runs).
-    have = {r[0] for r in conn.execute("SELECT captured_date FROM account_daily")}
-    for back in range(2, 46):
-        d = date.today() - timedelta(days=back)
-        if d.isoformat() not in have:
-            got = client.account_day(d)
-            if got:
-                db.upsert_account_daily(conn, d.isoformat(), got)
+    refresh_daily(conn, client, log)
     # True 30-day totals straight from Instagram (no need to wait for 30 days of daily syncs)
     for metric in ("views", "reach"):
         try:
@@ -160,6 +151,28 @@ def run_sync(log=print, include_photos: bool = True) -> int:
     maybe_refresh(conn, client, log)
     log("Sync complete.")
     return len(videos)
+
+
+def refresh_daily(conn, client: InstagramClient, log=print):
+    """Save each day's account totals: the last 3 days again (Instagram keeps adjusting them), any of
+    the last 45 days a sync missed, and days still waiting to be corrected. Days saved before
+    December 21, 2026 included the following day's numbers too, so each is read once more."""
+    today = date.today()
+    have = {r[0] for r in conn.execute("SELECT captured_date FROM account_daily")}
+    raw = db.get_setting(conn, "daily_recheck")
+    recheck = have if raw is None else set(filter(None, raw.split(",")))
+    recent = {(today - timedelta(days=b)).isoformat() for b in range(1, 4)}
+    missing = {(today - timedelta(days=b)).isoformat() for b in range(1, 46)} - have
+    failed = set()
+    for d in sorted((recheck | recent | missing) - {today.isoformat()}):
+        got = client.account_day(date.fromisoformat(d))
+        if all(got.get(k) is not None for k in ("views", "reach", "total_interactions")):
+            db.upsert_account_daily(conn, d, got)
+        elif d in recheck:
+            failed.add(d)  # keep what is saved and try again next time
+    db.set_setting(conn, "daily_recheck", ",".join(sorted(failed)))
+    if recheck:
+        log(f"Read {len(recheck) - len(failed)} of {len(recheck)} earlier days again.")
 
 
 def account_created_date() -> date:

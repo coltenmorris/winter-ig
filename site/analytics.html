@@ -194,7 +194,7 @@ function renderSummary(g) {
   R.forEach(r => { const k = periodKey(r.date, g), p = (P[k] ||= blank());
     p.videos++; p.views += r.total.views || 0; p.likes += r.total.likes || 0; p.inter += r.total.interactions || 0; });
   (D.daily || []).forEach(d => { if (d.views == null) return; const p = (P[periodKey(d.date, g)] ||= blank());
-    p.aviews += d.views; p.adays++; if (d.inter != null) { p.ainter += d.inter; p.idays++; } });
+    p.aviews += d.views; p.adays++; if (d.inter != null) { p.ainter += d.inter; p.idays++; } if (g === "day") p.net = d.net; });
   D.followers.forEach(f => { const k = periodKey(f.date, g); (P[k] ||= blank()).followers = f.n; });
   let keys = Object.keys(P).sort().reverse();
   if (g === "day" && keys.length) {  // every calendar day, so a day with nothing saved shows as a row of dashes
@@ -212,7 +212,11 @@ function renderSummary(g) {
   const nHidden = keys.filter(isOldEmpty).length;
   const rows = keys.map((k, i) => {
     const p = P[k], prev = keys.slice(i + 1).map(x => P[x].followers).find(v => v != null), v = viewsOf(p), e = engOf(p);
-    const fc = p.followers != null && prev != null && p.followers !== prev ? `<small>${p.followers - prev > 0 ? "+" : ""}${(p.followers - prev).toLocaleString()}</small>` : "";
+    // By day, the change is Instagram's own count for that day. Saved totals are only compared with the
+    // day right before, so a gap in the saved days never shows as one day's gain.
+    const near = g !== "day" || (keys[i + 1] && P[keys[i + 1]].followers != null);
+    const gain = p.net != null ? p.net : p.followers != null && prev != null && near ? p.followers - prev : 0;
+    const fc = gain ? `<small>${gain > 0 ? "+" : ""}${gain.toLocaleString()}</small>` : "";
     return `<div class="ps${isOldEmpty(k) ? " old-empty" : ""}"><span>${periodLabel(k, g)}</span><span class="n hide-sm">${p.videos}</span>
       <span class="n">${v != null ? fmt(v) : dash}</span><span class="n hide-sm">${p.videos ? fmt(p.likes) : dash}</span>
       <span class="n">${e != null ? pct(e) : dash}</span><span class="n">${p.followers != null ? fmt(p.followers) : dash}${fc}</span></div>`;

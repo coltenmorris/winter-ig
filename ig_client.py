@@ -151,31 +151,31 @@ class InstagramClient:
         d["api"] = "Instagram Login" if self.host == IG_HOST else "Facebook/Unified login"
         return d
 
-    def account_daily(self) -> dict:
-        """Yesterday's account-wide totals (reach, views, accounts engaged, interactions)."""
-        out = {}
-        for m in ["reach", "views", "accounts_engaged", "total_interactions"]:
-            try:
-                out.update(self._parse(self._get(f"{self.uid}/insights", {
-                    "metric": m, "period": "day", "metric_type": "total_value"})))
-            except InstagramError:
-                pass
-        return out
-
     def account_day(self, day) -> dict:
-        """Account-wide totals (reach, views, accounts engaged, interactions) for one past day,
-        used to fill days a sync missed. `day` is a date in the local (Pacific) time zone."""
+        """Account-wide totals (reach, views, accounts engaged, interactions, follows and unfollows)
+        for one past day. `day` is a date in the local (Pacific) time zone.
+        The window ends one second before midnight: Instagram counts whole days, so a window that
+        touches the next midnight (or has no window at all) also adds in the next day."""
         import time
-        from datetime import datetime
-        since = int(time.mktime(datetime(day.year, day.month, day.day).timetuple()))
+        from datetime import datetime, timedelta
+        nxt = day + timedelta(days=1)
+        window = {"period": "day", "metric_type": "total_value",
+                  "since": int(time.mktime(datetime(day.year, day.month, day.day).timetuple())),
+                  "until": int(time.mktime(datetime(nxt.year, nxt.month, nxt.day).timetuple())) - 1}
         out = {}
         for m in ["reach", "views", "accounts_engaged", "total_interactions"]:
             try:
-                r = self._get(f"{self.uid}/insights", {"metric": m, "period": "day", "metric_type": "total_value",
-                                                       "since": since, "until": since + 86400})
+                r = self._get(f"{self.uid}/insights", {"metric": m, **window})
                 out[m] = r["data"][0]["total_value"]["value"]
             except (InstagramError, KeyError, IndexError):
                 pass
+        try:
+            r = self._get(f"{self.uid}/insights", {"metric": "follows_and_unfollows", "breakdown": "follow_type", **window})
+            got = {x["dimension_values"][0]: x["value"] for x in r["data"][0]["total_value"]["breakdowns"][0]["results"]}
+            if got:  # Instagram labels follows FOLLOWER and unfollows NON_FOLLOWER
+                out["follows"], out["unfollows"] = got.get("FOLLOWER", 0), got.get("NON_FOLLOWER", 0)
+        except (InstagramError, KeyError, IndexError):
+            pass  # not ready yet (it can take a day), asked again at the next sync
         return out
 
     def account_total(self, metric: str, days: int = 30):
