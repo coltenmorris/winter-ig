@@ -38,6 +38,8 @@ const P = D.profile, R = D.reels.filter(r => r.kind !== "post" && !r.ad);
 const now = Date.now(), DAY = 864e5;
 const followers = D.followers.length ? D.followers[D.followers.length - 1].n : null;
 const HP = headlinePool(), pool = HP.reels;
+// The middle value: half the reels did better, half did worse. One viral reel can't pull it up.
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return !s.length ? null : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 const mains = pool.map(r => val(r)).filter(v => v != null);
 const engs = pool.map(r => r.total && r.total.engagement).filter(v => v != null);
@@ -50,7 +52,6 @@ const prevMain = avg(thenPool.map(r => val(r)).filter(v => v != null));
 const prevEng = avg(thenPool.map(r => r.total && r.total.engagement).filter(v => v != null));
 const lastMonth = (cur, prev, show) => (prev == null || cur == null) ? "" :
   `<div class="lm">${cur > prev ? '<span class="up" aria-label="up from last month">&#9650;</span>' : ""}Last month ${show(prev)}</div>`;
-const total = R.map(r => val(r)).filter(v => v != null).reduce((s, x) => s + x, 0);
 const first = R.length ? dt(R[R.length - 1].posted) : new Date();
 const contact = D.contact ? `<a class="btn" href="mailto:${esc(D.contact)}?subject=${encodeURIComponent("Partnership with @" + P.username)}">Contact for partnerships</a>` : "";
 const avatar = P.pic ? `<img class="avatar" src="${esc(P.pic)}" alt="" referrerpolicy="no-referrer">` : `<div class="avatar">${esc((P.name || P.username || "?")[0])}</div>`;
@@ -72,7 +73,7 @@ let html = `
 <div class="script">media kit</div>
 <div class="seg winseg" role="group" aria-label="Time range for the first three numbers" id="winseg">
   <button data-w="30" aria-pressed="false">Last 30 days</button><button data-w="90" aria-pressed="true">Last 90 days</button><button data-w="all" aria-pressed="false">All time</button></div>
-<section class="board glass five" id="board"></section>`;
+<section class="board glass six" id="board"></section>`;
 // First three numbers follow the time-range switch (90 days by default)
 function windowStats(w) {
   const done = R.filter(r => ageDays(r) >= 3);           // reels still collecting views are left out
@@ -88,15 +89,14 @@ function renderBoard(w) {
   // change vs the window before (only with at least 3 reels to compare)
   const pp = prevPool(w), enough = pp.length >= 3, vs = `vs the ${w} days before (${pp.length} reels)`;
   const pe = enough ? avg(pp.map(r => r.total && r.total.engagement).filter(v => v != null)) : null;
-  // for all time the two view totals are nearly the same number, so only one is shown
-  const showTotal = w !== "all" || views == null;
-  document.getElementById("board").classList.toggle("five", showTotal);
+  const sv = pool.map(r => val(r, "saved")).filter(v => v != null);
   document.getElementById("board").innerHTML = `
+  <div><div class="v">${ms.length ? fmt(median(ms)) : "n/a"}</div><div class="k">Typical ${MAIN_LABEL} per reel (median), ${label}</div></div>
   <div><div class="v">${ms.length ? fmt(avg(ms)) : "n/a"}</div>${w !== "all" ? viewsChg(pool, pp, w) : ""}<div class="k">Average ${MAIN_LABEL} per reel, ${label}</div></div>
   ${HAS_VIEWS ? `<div><div class="v">${es.length ? pct(avg(es)) : "n/a"}</div>${es.length ? chg(avg(es), pe, vs, { pts: true }) : ""}<div class="k">Engagement rate, ${label}</div></div>`
               : `<div><div class="v">${pool.length}</div><div class="k">Reels published, ${label}</div></div>`}
+  <div><div class="v">${sv.length ? fmt(median(sv)) : "n/a"}</div><div class="k">Typical saves per reel (median), ${label}</div></div>
   <div><div class="v">${views != null ? fmt(views) : "n/a"}</div><div class="k">${viewsLabel}</div></div>
-  ${showTotal ? `<div><div class="v">${fmt(total)}</div><div class="k">Total ${MAIN_LABEL} across reels</div></div>` : ""}
   <div><div class="v">${fmt(Math.max(...R.map(r => val(r) ?? 0)))}</div><div class="k">${MAIN_LABEL[0].toUpperCase() + MAIN_LABEL.slice(1)} on top reel</div></div>`;
   document.querySelectorAll("#winseg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.w === w));
 }
@@ -111,6 +111,13 @@ const sum = o => Object.values(o || {}).reduce((s, x) => s + x, 0);
 // Instagram lists only the top 45 cities/countries, so shares use the whole audience (gender or age covers everyone).
 const wholeOf = d => sum(d.gender) || sum(d.age);
 const totalFor = (d, key) => (key === "city" || key === "country") && wholeOf(d) ? wholeOf(d) : sum(d[key]);
+// One line a brand can take in at a glance: "95% women, 71% aged 18 to 34"
+function audienceLine(d) {
+  const g = d.gender || {}, a = d.age || {}, known = (g.F || 0) + (g.M || 0), ages = sum(a), bits = [];
+  if (known) { const w = Math.round((g.F || 0) / known * 100); bits.push(w >= 50 ? `${w}% women` : `${100 - w}% men`); }
+  if (ages) bits.push(`${Math.round(((a["18-24"] || 0) + (a["25-34"] || 0)) / ages * 100)}% aged 18 to 34`);
+  return bits.length ? `<p class="audline">${bits.join(", ")}</p>` : "";
+}
 function renderAudience(name) {
   const demo = AUD[name], PREV = AUD_PREV[name] || {}, hasPrev = Object.keys(PREV).length > 0;
   const prevShare = (key, k) => { const t = totalFor(PREV, key); return t ? ((PREV[key] || {})[k] || 0) / t : 0; };
@@ -122,7 +129,7 @@ function renderAudience(name) {
     return `<div class="glass panel bars">${rows.map(([k, v]) => `<div class="row"><span class="lbl">${esc((names[k] || k).split(",")[0])}</span>
       <span class="track"><span class="fill" style="display:block;width:${(v / peak * 100).toFixed(1)}%"></span></span><span class="pct">${v / tot < .005 ? "<1" : Math.round(v / tot * 100)}%</span>${change(v / tot, key, k)}</div>`).join("")}</div>`;
   };
-  let h = `<p class="lede">${name === "viewers" ? `Everyone who viewed your posts and reels since ${esc(D.viewers_since || "tracking began")}, added up month by month (Instagram only reports viewers one month at a time).` : "Your followers, as reported by Instagram."}
+  let h = audienceLine(demo) + `<p class="lede">${name === "viewers" ? `Everyone who viewed @${esc(P.username)}'s posts and reels since ${esc(D.viewers_since || "tracking began")}, added up month by month (Instagram only reports viewers one month at a time).` : "Followers, as reported by Instagram."}
     Country shares are out of the whole audience; Instagram lists the top 45 countries.
 </p><div class="demo-grid"><div class="demo-left">`;
   if (demo.country) h += `<h3>Top countries</h3>` + bars(demo.country, { top: 5, names: COUNTRY, key: "country" });
@@ -166,10 +173,27 @@ html += `<h2>Top reels</h2><div class="seg" role="group" aria-label="Top reels r
   <button data-r="all" aria-pressed="true">All time</button><button data-r="90" aria-pressed="false">Last 90 days</button></div>
   <div id="topbody">${topCards("all")}</div>`;
 
-// Brand partnerships: brand names only (sponsored-reel stats live on the Analytics page, not the media kit)
+// Brand results: the sponsored reels listed under "results" in partners.json
+const ADS = D.reels.filter(r => r.ad && r.brand && val(r) != null);
+const RESULTS = (D.results || []).map(id => ADS.find(r => r.id === id)).filter(Boolean);
+if (RESULTS.length) {
+  const times = {}; ADS.forEach(r => { times[r.brand] = (times[r.brand] || 0) + 1; });
+  html += `<h2>Brand results</h2><p class="lede">Sponsored reels and how they performed. Tap one for its numbers.</p><div class="reels results">${RESULTS.map(r => `
+    <button class="reel" onclick="openReel('${esc(r.id)}')">${thumb(r)}
+    <div class="card glass"><div class="who"><b>${esc(r.brand)}</b><span>${fmtDate(r.posted, { month: "long", year: "numeric" })}${times[r.brand] > 1 ? `, one of ${times[r.brand]} reels together` : ""}</span></div>
+    <dl><div><dd>${fmt(val(r))}</dd><dt>${MAIN_LABEL}</dt></div><div><dd>${pct(r.total.engagement)}</dd><dt>engagement</dt></div><div><dd>${fmt(val(r, "saved"))}</dd><dt>saves</dt></div></dl></div></button>`).join("")}</div>`;
+}
+
+// Brand partnerships: every brand, names only
 const PARTNERS = D.partners || [];
 if (PARTNERS.length) html += `<h2>Brand partnerships</h2><p class="lede">Brands @${esc(P.username)} has partnered with.</p>
   <ul class="brands">${PARTNERS.map(b => `<li>${esc(b)}</li>`).join("")}</ul>`;
+
+// Work with me: what a brand can book, from partners.json
+const SERVICES = D.services || [];
+if (SERVICES.length || contact) html += `<h2>Work with me</h2>
+  ${SERVICES.length ? `<dl class="services">${SERVICES.map(s => `<div><dt>${esc(s.name)}</dt><dd>${esc(s.detail)}</dd></div>`).join("")}</dl>` : ""}
+  ${D.service_note ? `<p class="lede svc-note">${esc(D.service_note)}</p>` : ""}${contact}`;
 
 html += `<div class="foot">Numbers come directly from the Instagram API and update daily. Last updated ${esc(D.updated)}.</div>`;
 document.getElementById("app").innerHTML = html;

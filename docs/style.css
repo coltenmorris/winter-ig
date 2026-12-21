@@ -74,8 +74,9 @@ h3 { font-size: 1.05rem; letter-spacing: -.01em; margin: 0 0 12px; font-weight: 
 .board > div + div { padding-left: 20px; border-left: 1px solid var(--rule); }
 .board .v { font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 700; line-height: 1; letter-spacing: -.045em; }
 .board .k { color: var(--stone); font-size: .9rem; margin-top: 10px; }
-.board.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.board.five .v { font-size: clamp(1.8rem, 3.2vw, 2.7rem); }
+.board.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.board.six > div:nth-child(3n+1) { border-left: 0; padding-left: 0; }
+.board.six > div:nth-child(n+4) { border-top: 1px solid var(--rule); }
 
 /* Reel cards */
 .reels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 20px; align-items: start; }
@@ -118,6 +119,20 @@ h3 { font-size: 1.05rem; letter-spacing: -.01em; margin: 0 0 12px; font-weight: 
 .bars .pct { text-align: right; color: var(--stone); font-size: .92rem; }
 svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 svg.chart text { font-family: var(--sans); font-size: 11px; fill: var(--stone); }
+/* Brand results: three numbers under each sponsored reel */
+.results .who { padding: 12px 0 0; }
+.results .who b { display: block; font-size: 1.2rem; letter-spacing: -.02em; }
+.results .who span, .results dt { color: var(--stone); font-size: .82rem; }
+.results dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; margin: 12px 0 0; }
+.results dl > div { display: flex; flex-direction: column; }
+.results dd { margin: 0; font-size: 1.4rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; }
+.audline { margin: 0 0 .5rem; font-size: clamp(1.3rem, 2.6vw, 1.8rem); font-weight: 700; letter-spacing: -.03em; }
+/* Work with me */
+.services { margin: 22px 0 0; border-top: 1px solid var(--rule); }
+.services > div { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 20px; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+.services dt { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }
+.services dd { margin: 0; color: var(--stone); max-width: 60ch; }
+.svc-note { margin: 18px 0 0; }
 /* Brand partnerships: names only */
 .brands { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   border-top: 1px solid var(--rule); }
@@ -254,8 +269,14 @@ table.ms td { font-size: 1.15rem; font-weight: 700; letter-spacing: -.03em; }
   .board, .kpis { grid-template-columns: repeat(2, 1fr); }
   .board > div:nth-child(3), .kpis > div:nth-child(3) { border-left: none; padding-left: 0; }
   .board > div:nth-child(n+3), .kpis > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
-  .board.five { grid-template-columns: repeat(2, 1fr); }
-  .board.five > div:nth-child(5) { grid-column: span 2; border-left: none; padding-left: 0; }
+  .board.six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board.six > div:nth-child(n) { border-left: 1px solid var(--rule); padding-left: 20px; }
+  .board.six > div:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .board.six > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
+  .reels.results { grid-template-columns: 1fr; gap: 0; }
+  .results .reel { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; align-items: center; padding: 16px 0; border-top: 1px solid var(--rule); }
+  .results .card { border-top: 0; margin-top: 0; }
+  .services > div { grid-template-columns: 1fr; gap: 4px; }
   .reels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
   .cols, .demo-grid { grid-template-columns: 1fr; }
   .demo-age .bars .row { margin: 10px 0; }

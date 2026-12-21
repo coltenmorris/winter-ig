@@ -46,12 +46,12 @@ def stats(row: sqlite3.Row | None) -> dict | None:
     return d
 
 
-def partner_brands() -> list[str]:
-    """Brand names for the media kit's partnerships section, from partners.json."""
+def partner_info() -> dict:
+    """The parts of the media kit you write yourself, from partners.json: brand names and what brands can book."""
     try:
-        return [b for b in json.loads((ROOT / "partners.json").read_text()).get("brands", []) if b]
+        return json.loads((ROOT / "partners.json").read_text())
     except (OSError, ValueError):
-        return []
+        return {}
 
 
 def _num(v):
@@ -64,6 +64,7 @@ def build():
     setting = lambda k: (conn.execute("SELECT value FROM settings WHERE key=?", (k,)).fetchone() or [None])[0]
 
     fl = flags_mod.load_flags()
+    kit = partner_info()
     reels = []
     for m in conn.execute("SELECT * FROM media ORDER BY posted_at DESC"):
         posted = datetime.fromisoformat(m["posted_at"].replace("+0000", "+00:00")).astimezone(TZ)
@@ -171,7 +172,9 @@ def build():
         "views_30d": float(setting("views_30d")) if setting("views_30d") not in (None, "", "None") else None, "reels": reels,
         "created": os.getenv("ACCOUNT_CREATED") or "June 15th, 2026",
         "contact": os.getenv("CONTACT_EMAIL") or None, "tagline": os.getenv("CREATOR_TAGLINE") or None,
-        "partners": partner_brands(),
+        "partners": [b for b in kit.get("brands", []) if b],
+        "results": [str(i) for i in kit.get("results", [])],
+        "services": [s for s in kit.get("services", []) if s.get("name")], "service_note": kit.get("service_note"),
         "updated": datetime.now(timezone.utc).astimezone(TZ).strftime("%B %-d, %Y"),
     }
     conn.close()
