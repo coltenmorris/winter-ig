@@ -7,6 +7,12 @@ on:
   schedule:
     - cron: "4 */2 * * *"
   workflow_dispatch:         # lets you run it anytime from the Actions tab
+    inputs:
+      only_if_due:
+        description: "Skip if the last full sync was less than 7 hours ago (the clock uses this)."
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [main]
     paths: [flags.json]      # rebuild the site when you tag an ad or trial reel
@@ -31,7 +37,7 @@ jobs:
       - name: Only sync if the last full sync was 7+ hours ago
         id: when
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.only_if_due }}" != "true" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           last=$(git log -1 --format=%ct --grep='^Instagram stats' || true)
           age=$(( ( $(date +%s) - ${last:-0} ) / 3600 ))
           if [ "$age" -ge 7 ]; then

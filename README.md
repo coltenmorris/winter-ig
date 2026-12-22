@@ -11,14 +11,24 @@ Both pages are public, and so are this repository and the numbers saved in it. D
 
 ## How the numbers update
 
-Two jobs do it (see the **Actions** tab). Instagram syncs are free.
+Three jobs do it (see the **Actions** tab). Instagram syncs are free.
 
 | Job | What it does |
 |---|---|
 | **Daily Instagram sync** | Reads every number, saves it in `ig_analytics.db` and rebuilds the pages in `docs/`. It goes ahead when the last full sync is 7 or more hours old. |
 | **Hourly story sync** | Saves the counts and a small copy of the picture of stories while they are up, because Instagram drops story counts after 24 hours. Also counts reels that are 24 hours or 7 days old right then. |
+| **Clock** | Starts the other two on time, because GitHub's own schedule skips most runs. It needs the one-time setup below. Without it the numbers still update, but often hours late. |
 
 To update right away: **Actions > Daily Instagram sync > Run workflow**.
+
+### Set up the clock (once, about a minute)
+
+1. **Settings > Environments > New environment**. Name it `timer` and press **Configure environment**.
+2. Tick **Wait timer**, enter `15`, and press **Save protection rules**.
+3. **Actions > Clock > Run workflow**.
+
+The Clock then shows a run that is "Waiting" most of the time. That is normal, and waiting is free. To stop it:
+**Actions > Clock**, the **...** menu, **Disable workflow**.
 
 ## What the numbers mean
 
