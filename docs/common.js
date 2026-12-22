@@ -1,17 +1,19 @@
-// Shared helpers for both pages. Data comes from data.js (window.DATA), rebuilt daily.
+// Shared helpers for both pages. Data comes from data.js (window.DATA), rebuilt at every sync.
 const D = window.DATA;
 // Deals links only show on devices that have unlocked the deals pages; brands viewing the media kit don't see them.
 try { if (localStorage.getItem("deals-key")) document.querySelectorAll("nav.top a.priv").forEach(a => { a.hidden = false; }); } catch (e) {}
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = n => {
   if (n === null || n === undefined || Number.isNaN(n)) return "n/a";
-  const a = Math.abs(n);
-  if (a >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
-  if (a >= 1e5) return Math.round(n / 1e3) + "K";
-  if (a >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  const a = Math.abs(n);  // each limit is where the shorter form would round up to the next one
+  if (a >= 999500) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (a >= 99950) return Math.round(n / 1e3) + "K";
+  if (a >= 999.5) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
   return Math.round(n).toLocaleString();
 };
 const pct = n => (n === null || n === undefined) ? "n/a" : (n * 100).toFixed(1) + "%";
+// The middle value: half the reels did better, half did worse. One viral reel can't pull it up.
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return !s.length ? null : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const dt = s => new Date(s);
 const fmtDate = (s, o) => dt(s).toLocaleDateString("en-US", o || { month: "short", day: "numeric" });
 const fmtTime = s => dt(s).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -33,7 +35,7 @@ function headlinePool() {
 // Reels from the window just before the current one: for "last 30 days", reels 31-60 days old.
 function prevPool(w) {
   const n = +w; if (!n) return [];
-  return D.reels.filter(r => r.kind !== "post" && (n !== 90 || !r.ad) && ageDays(r) > n && ageDays(r) <= 2 * n);
+  return D.reels.filter(r => r.kind !== "post" && !r.ad && ageDays(r) > n && ageDays(r) <= 2 * n);
 }
 // pts: show the difference in percentage points (for rates like engagement) instead of a % change.
 function chg(cur, prev, what, { pts = false } = {}) {
@@ -83,6 +85,18 @@ const val = (r, k = MAIN) => (r.total && r.total[k] != null) ? r.total[k] : null
 
 const thumb = (r, badge = "") =>
   `<div class="thumb">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}${badge}</div>`;
+// A story's picture. The words sit behind it and show when there is none, or when it doesn't load.
+const picture = (src, cls) =>
+  `<div class="thumb ${cls}"><span class="nopic">No picture</span>${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</div>`;
+
+// One shade of the posting-time grid, 0 (lowest) to 1 (highest), with a text color that can be read on it.
+function heat(t) {
+  const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), lo = hex("#1E2923"), hi = hex("#8FAF78");
+  const mix = lo.map((v, i) => Math.round(v + (hi[i] - v) * (.1 + .9 * t)));
+  const light = rgb => rgb.map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+  const contrast = c => { const [a, b] = [light(mix), light(hex(c))].sort((x, y) => y - x); return (a + .05) / (b + .05); };
+  return ["#" + mix.map(v => v.toString(16).padStart(2, "0")).join(""), ["#D3DBCF", "#0E1411", "#FFFFFF", "#000000"].find(c => contrast(c) >= 4.5)];
+}
 
 function mark(nav) {
   const n = document.querySelector("nav.top"); if (n && D.profile.username) n.dataset.handle = "@" + D.profile.username;
@@ -90,7 +104,7 @@ function mark(nav) {
 }
 
 // ---------- small SVG charts ----------
-function lineChart(points, { w = 520, h = 200, area = true } = {}) {
+function lineChart(points, { w = 520, h = 200, area = true, label = "" } = {}) {
   if (points.length < 2) return `<p class="lede">Trends appear after a few daily syncs.</p>`;
   const pad = { l: 40, r: 10, t: 10, b: 24 };
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
@@ -100,7 +114,7 @@ function lineChart(points, { w = 520, h = 200, area = true } = {}) {
   const d = points.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
   const grid = [0, .5, 1].map(f => { const v = y0 + f * (y1 - y0); return `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(211,219,207,.12)"/><text x="${pad.l - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`; }).join("");
   const fill = area ? `<path d="${d}L${X(x1)},${h - pad.b}L${X(x0)},${h - pad.b}Z" fill="rgba(143,175,120,.10)"/>` : "";
-  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img">${grid}${fill}<path d="${d}" fill="none" stroke="#8FAF78" stroke-width="2"/>
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">${grid}${fill}<path d="${d}" fill="none" stroke="#8FAF78" stroke-width="2"/>
     ${points.map(p => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="2.6" fill="#8FAF78"/>`).join("")}</svg>`;
 }
 
@@ -112,7 +126,7 @@ function cell(s, k) {
   if (!s) return `<span class="na">not captured</span>`;
   const v = s[k];
   if (v === null || v === undefined) return `<span class="na">n/a</span>`;
-  const est = s.est ? `<span class="na" title="Estimated: the syncs around this mark were missed">≈</span>` : "";
+  const est = s.est ? `<span class="na" title="Worked out from the counts just before and after">≈</span>` : "";
   if (k === "engagement") return est + pct(v);
   if (k === "watch_s") return est + v.toFixed(1) + "s";
   return est + fmt(v);
@@ -135,10 +149,9 @@ function openReel(id) {
       ${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Open on Instagram</a>` : ""}
     </div></div>
     <table class="ms"><thead><tr><th></th><th>First 24 hours</th><th>First week</th><th>To date</th></tr></thead><tbody>${rows}</tbody></table>
-    <p class="note">Each column uses the daily sync closest to that mark. ≈ means the syncs around that mark were missed, so it's
-      estimated from the syncs just before and after. "Not captured" means the reel was posted before daily tracking began,
-      or that mark hasn't arrived yet.</p>
-    ${r.series.length > 1 ? `<h3 style="margin-top:18px">${HAS_VIEWS ? "Views" : "Likes"} since posting</h3>` + lineChart(r.series, { h: 170 }) : ""}
+    <p class="note">≈ means there was no count at exactly 24 hours or 7 days, so it's worked out from the counts just before and after.
+      "Not captured" means there was no count close enough, or that moment hasn't come yet.</p>
+    ${r.series.length > 1 ? `<h3 style="margin-top:18px">${HAS_VIEWS ? "Views" : "Likes"} since posting</h3>` + lineChart(r.series, { h: 170, label: `${HAS_VIEWS ? "Views" : "Likes"} since posting` }) : ""}
   </div>`;
   dlg.showModal();
 }

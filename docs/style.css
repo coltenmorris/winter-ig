@@ -112,10 +112,6 @@ h3 { font-size: 1.05rem; letter-spacing: -.01em; margin: 0 0 12px; font-weight: 
 .bars .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bars .track { height: 4px; background: var(--ivy); }
 .bars .fill { height: 100%; background: var(--fern); }
-.bars.mom .row { grid-template-columns: 9rem 1fr 3.4rem 5.4rem; }
-.chg { color: var(--stone); font-size: .82rem; text-align: right; white-space: nowrap; margin-left: 6px; }
-.up { color: #7CC47F; margin-right: 4px; }
-.lm { color: var(--stone); font-size: .85rem; margin-top: 6px; }
 .bars .pct { text-align: right; color: var(--stone); font-size: .92rem; }
 svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 svg.chart text { font-family: var(--sans); font-size: 11px; fill: var(--stone); }
@@ -230,10 +226,11 @@ input[type="date"] { font: inherit; font-size: .95rem; color: var(--mist); backg
   border: 0; border-bottom: 1px solid var(--rule); width: 100%; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .rl:hover { background: rgba(211,219,207,.04); }
 .rl.head { color: var(--stone); font-size: .82rem; font-weight: 500; cursor: default; }
-.rl .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.rl .t small { color: var(--stone); display: block; }
+.rl .t { min-width: 0; }
+.rl .tt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl .t small { color: var(--stone); display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 2px; }
 .rl .n { text-align: right; }
-.tag { font-size: .72rem; font-weight: 600; background: var(--lamp); color: var(--abyss); padding: 1px 6px; margin-left: 8px; }
+.tag { font-size: .72rem; font-weight: 600; background: var(--lamp); color: var(--abyss); padding: 1px 6px; }
 
 /* Posting-time grid */
 .wk { display: grid; grid-template-columns: 5.6rem repeat(7, minmax(0, 1fr)); gap: 4px; align-items: center; font-size: .82rem; color: var(--stone); }
@@ -262,8 +259,7 @@ table.ms td { font-size: 1.15rem; font-weight: 700; letter-spacing: -.03em; }
 
 @media (max-width: 760px) {
   .wrap { padding: 20px 16px 56px; }
-  nav.top { margin-bottom: 30px; flex-wrap: nowrap; gap: 18px; overflow-x: auto; white-space: nowrap; scrollbar-width: none;
-    padding-right: 24px; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  nav.top { margin-bottom: 30px; flex-wrap: nowrap; gap: clamp(5px, 15.5vw - 45px, 18px); overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-size: clamp(.82rem, 3.7vw, .92rem); }
   nav.top::-webkit-scrollbar { display: none; }
   .hero { grid-template-columns: 1fr; }
   .hero .count { order: 0; text-align: left; padding-bottom: 22px; }
@@ -292,8 +288,10 @@ table.ms td { font-size: 1.15rem; font-weight: 700; letter-spacing: -.03em; }
   .mday { height: 32px; }
   .cal.big .day .v { font-size: 1.5rem; }
   .cal.big .day .d { font-size: .7rem; }
-  .bars .row { grid-template-columns: 7rem 1fr 2.8rem; }
-  .bars.mom .row { grid-template-columns: 5.6rem 1fr 2.6rem 4.6rem; }
+  .bars .row { grid-template-columns: 7.8rem 1fr 3rem; }
+  /* hashtags can be long, so on phones each one gets its own line above its bar */
+  #tags .row { grid-template-columns: 1fr auto; gap: 5px 14px; margin: 14px 0; }
+  #tags .track { grid-row: 2; grid-column: 1 / -1; }
   .cal { padding: 8px; } .cal .dows, .cal .grid { gap: 3px; }
   .cal .dows div { padding-left: 2px; font-size: .72rem; }
   .day { padding: 4px; } .day .v { font-size: .9rem; } .day .d { font-size: .66rem; }
@@ -320,6 +318,7 @@ table.ms td { font-size: 1.15rem; font-weight: 700; letter-spacing: -.03em; }
 .sday-h span { color: var(--stone); font-size: .92rem; }
 .sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 18px 14px; margin-top: 14px; }
 .sthumb { aspect-ratio: 9 / 16; }
+.nopic { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--stone); font-size: .75rem; }
 .scard .st-t { color: var(--stone); font-size: .82rem; margin-top: 8px; }
 .scard .st-v { font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }
 .scard .st-v span { font-weight: 400; font-size: .8rem; color: var(--stone); letter-spacing: 0; }
