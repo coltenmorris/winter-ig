@@ -19,7 +19,7 @@
 /* Same-width digits only in table columns; elsewhere they put gaps in "1.1M" and "Oct 24, 2026" */
 td, th { font-feature-settings: "ss01" 1, "tnum" 1; }
 html, body { margin: 0; overflow-x: hidden; max-width: 100vw; }
-/* clip, not hidden: hidden makes body a scroll box, which stops the sticky jump bar */
+/* clip, not hidden: hidden makes body a scroll box, which breaks sticky elements */
 @supports (overflow-x: clip) { html, body { overflow-x: clip; } }
 body { font-family: var(--sans); color: var(--mist); background: var(--abyss); line-height: 1.5; min-height: 100vh;
   font-feature-settings: "ss01" 1; -webkit-font-smoothing: antialiased; }
@@ -330,33 +330,37 @@ button.more { margin-top: 22px; font: 500 .92rem var(--sans); color: var(--mist)
 button.more:hover { border-color: var(--stone); }
 div.daycard { cursor: default; }
 
-/* Jump bar: section links that stay at the top of the screen while scrolling */
-.jump { position: sticky; top: 0; z-index: 15; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
-  margin: 28px -12px 0; padding: 10px 12px; background: rgba(14, 20, 17, .92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--rule); }
-.jump::-webkit-scrollbar { display: none; }
-.jump:empty { display: none; }
-.jump a { flex: none; padding: 6px 12px; border-radius: 999px; color: var(--stone); text-decoration: none; font-size: .86rem; font-weight: 500; white-space: nowrap; }
-.jump a:hover { color: var(--mist); }
-.jump a[aria-current="true"] { color: var(--abyss); background: var(--mist); }
-.jump a:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
-.has-jump h2[id] { scroll-margin-top: 72px; }
-/* Section rail: hover near the left edge (mouse/trackpad screens only) to jump between sections */
-.rail-zone, .rail { display: none; }
+/* Section wheel: the page's headings on a dial at the left. The middle row is the section on screen. */
 h2[id] { scroll-margin-top: 24px; }
-@media (hover: hover) and (pointer: fine) and (min-width: 900px) {
-  .rail-zone { display: block; position: fixed; left: 0; top: 0; bottom: 0; width: 40px; z-index: 20; }
-  .rail { display: flex; flex-direction: column; gap: 2px; position: fixed; left: 14px; top: 50%; z-index: 21;
-    transform: translate(-12px, -50%); opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease;
-    padding: 12px; background: rgba(20, 28, 23, .55); border: 1px solid var(--rule);
-    -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
-  .rail-zone:hover + .rail, .rail:hover, .rail:focus-within { opacity: 1; pointer-events: auto; transform: translate(0, -50%); }
-  .rail a { display: block; padding: 7px 12px; color: var(--stone); text-decoration: none; font-size: .88rem; font-weight: 500;
-    border-left: 2px solid transparent; white-space: nowrap; }
-  .rail a:hover { color: var(--mist); background: rgba(211, 219, 207, .06); }
-  .rail a[aria-current="true"] { color: var(--mist); border-left-color: var(--fern); }
+.wheel { position: fixed; z-index: 20; }
+.wheel-dial { position: relative; width: 236px; }
+.wheel-dial::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 40px; transform: translateY(-50%);
+  border-left: 2px solid var(--fern); background: rgba(211, 219, 207, .07); pointer-events: none; }
+.wheel-list { position: relative; height: 440px; padding: 200px 0; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory;
+  scrollbar-width: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
+.wheel-list::-webkit-scrollbar { display: none; }
+.wheel-list.dragging { cursor: grabbing; scroll-snap-type: none; }
+.wheel-list a { display: flex; align-items: center; height: 40px; padding: 0 10px 0 14px; scroll-snap-align: center; transform-origin: left center;
+  color: var(--stone); text-decoration: none; font-size: .86rem; font-weight: 500; white-space: nowrap; }
+.wheel-list a:hover { color: var(--mist); }
+.wheel-list a[aria-current="true"] { color: var(--mist); font-weight: 700; }
+.wheel-list a:focus-visible { outline: 2px solid var(--lamp); outline-offset: -3px; }
+@media (min-width: 1000px) {
+  .has-wheel { padding-left: 244px; }
+  .wheel { left: max(12px, calc((100vw - 1364px) / 2)); top: 50%; transform: translateY(-50%); }
+  .wheel-btn { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .rail { transition: none; } }
+@media (max-width: 999px) {
+  .has-wheel .wrap { padding-bottom: 96px; }
+  .wheel { left: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 8px; }
+  .wheel-btn { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px; border: 1px solid var(--rule); border-radius: 999px;
+    background: rgba(20, 28, 23, .94); color: var(--mist); font: 600 .86rem/1 inherit; font-family: inherit; cursor: pointer; }
+  .wheel-btn::before { content: "\2195"; color: var(--fern); }
+  .wheel-dial { display: none; background: var(--canopy); border: 1px solid var(--rule); }
+  .wheel.open .wheel-dial { display: block; }
+  .wheel-list { height: 280px; padding: 120px 0; }
+}
 
 .winseg { margin: 40px 0 0; }
 .winseg + .board { margin-top: 12px; }
@@ -374,5 +378,4 @@ h2[id] { scroll-margin-top: 24px; }
   nav.top { margin-top: -9px; padding-bottom: 5px; }
   nav.top a:not([hidden]) { display: inline-flex; align-items: center; min-height: 40px; }
   details.how summary, details.more summary { padding: 9px 0; }
-  #jump a { display: inline-flex; align-items: center; min-height: 40px; }
 }

@@ -143,31 +143,60 @@ function openReel(id) {
   dlg.showModal();
 }
 
-// Left-edge section rail (analytics page): built from the page's section headings.
-function sectionRail() {
+// Section wheel (analytics page): the page's headings on a dial at the left, like a document outline.
+// Scrolling the page turns it; spinning it (scroll, drag or swipe) or tapping a heading moves the page.
+// Smaller screens have no room beside the page, so a button at the bottom left opens it.
+function sectionWheel() {
   const hs = [...document.querySelectorAll(".wrap h2")];
   if (hs.length < 3) return;
   const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   hs.forEach(h => { if (!h.id) h.id = slug(h.textContent); });
-  const zone = document.createElement("div"); zone.className = "rail-zone"; zone.setAttribute("aria-hidden", "true");
-  const nav = document.createElement("nav"); nav.className = "rail"; nav.setAttribute("aria-label", "Sections");
-  nav.innerHTML = hs.map(h => `<a href="#${h.id}">${esc(h.textContent)}</a>`).join("");
-  document.body.append(zone, nav);
-  // Analytics page: the same links as a sticky bar near the top
-  const jump = document.getElementById("jump");
-  if (jump) { jump.innerHTML = nav.innerHTML; document.body.classList.add("has-jump"); }
-  const bars = jump ? [nav, jump] : [nav];
-  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  bars.forEach(b => b.addEventListener("click", e => { const a = e.target.closest("a"); if (!a) return; e.preventDefault();
-    document.getElementById(a.hash.slice(1)).scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
-    history.replaceState(null, "", a.hash); }));
-  // Mark the section currently on screen
-  const links = bars.flatMap(b => [...b.querySelectorAll("a")]);
-  let last = null;
-  const mark = () => { let cur = hs[0];
-    for (const h of hs) if (h.getBoundingClientRect().top < innerHeight * 0.35) cur = h;
-    links.forEach(a => a.setAttribute("aria-current", a.hash.slice(1) === cur.id));
-    if (jump && cur !== last) { last = cur; const on = jump.querySelector('[aria-current="true"]');
-      if (on) jump.scrollLeft = on.offsetLeft - (jump.clientWidth - on.offsetWidth) / 2; } };
-  addEventListener("scroll", mark, { passive: true }); mark();
+  const nav = document.createElement("nav"); nav.className = "wheel"; nav.setAttribute("aria-label", "Sections");
+  nav.innerHTML = `<button type="button" class="wheel-btn" aria-expanded="false" aria-controls="wheel-dial"><span class="sr">Jump to a section. Now at: </span><span class="wheel-now"></span></button>
+    <div class="wheel-dial" id="wheel-dial"><div class="wheel-list">${hs.map(h => `<a href="#${h.id}">${esc(h.textContent)}</a>`).join("")}</div></div>`;
+  document.body.append(nav); document.body.classList.add("has-wheel");
+  const btn = nav.querySelector("button"), now = nav.querySelector(".wheel-now"), dial = nav.querySelector(".wheel-list"), links = [...dial.children];
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, how = calm ? "auto" : "smooth";
+  const ROW = () => links[0].offsetHeight || 40;
+  let cur = -1, spinning = false, jumping = false, spinT, pageT;
+
+  // Tilt and fade each heading by how far it is from the middle of the dial
+  const tilt = () => links.forEach((a, i) => { const d = i - dial.scrollTop / ROW(), n = Math.min(Math.abs(d), 5);
+    a.style.opacity = Math.max(1 - n * .12, .45);
+    a.style.transform = calm ? "" : `perspective(420px) rotateX(${Math.max(-60, Math.min(60, d * -13))}deg) scale(${1 - n * .035})`; });
+  const show = i => { if (i === cur) return; cur = i; now.textContent = links[i].textContent;
+    links.forEach((a, j) => j === i ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")); };
+  const turnTo = (i, b = how) => dial.scrollTo({ top: i * ROW(), behavior: b });
+  // While the page travels to a section, headings passed on the way must not turn the dial back
+  const settle = () => { clearTimeout(pageT); pageT = setTimeout(() => { jumping = false; }, 160); };
+  const go = i => { show(i); jumping = true; hs[i].scrollIntoView({ behavior: how, block: "start" }); settle();
+    history.replaceState(null, "", "#" + hs[i].id); };
+
+  const follow = () => { if (jumping) return settle(); if (spinning) return;
+    let i = 0; hs.forEach((h, j) => { if (h.getBoundingClientRect().top < innerHeight * .35) i = j; });
+    if (i !== cur) { show(i); turnTo(i); } };
+  addEventListener("scroll", follow, { passive: true });
+
+  const spun = () => { clearTimeout(spinT); spinT = setTimeout(() => { if (!spinning) return; spinning = false;
+    const i = Math.max(0, Math.min(links.length - 1, Math.round(dial.scrollTop / ROW()))); if (i !== cur) go(i); }, 170); };
+  ["wheel", "touchmove"].forEach(t => dial.addEventListener(t, () => { spinning = true; spun(); }, { passive: true }));
+  dial.addEventListener("scroll", () => { tilt(); if (spinning) spun(); }, { passive: true });
+  // Drag with a mouse (touch screens scroll the dial themselves)
+  let drag = null, dragged = false;
+  dial.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) { drag = { y: e.clientY, top: dial.scrollTop }; dragged = false; } });
+  addEventListener("pointermove", e => { if (!drag) return; const dy = e.clientY - drag.y;
+    if (Math.abs(dy) > 4) { dragged = spinning = true; dial.classList.add("dragging"); }
+    if (dragged) dial.scrollTop = drag.top - dy; });
+  addEventListener("pointerup", () => { if (!drag) return; drag = null; dial.classList.remove("dragging"); if (dragged) spun(); });
+  dial.addEventListener("dragstart", e => e.preventDefault());
+
+  const open = on => { nav.classList.toggle("open", on); btn.setAttribute("aria-expanded", String(on)); if (on) { turnTo(cur, "auto"); tilt(); } };
+  dial.addEventListener("click", e => { const a = e.target.closest("a"); if (!a) return; e.preventDefault();
+    if (dragged) { dragged = false; return; }
+    const i = links.indexOf(a); spinning = false; turnTo(i); go(i); open(false); });
+  btn.addEventListener("click", () => open(!nav.classList.contains("open")));
+  document.addEventListener("click", e => { if (!nav.contains(e.target)) open(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("open")) { open(false); btn.focus(); } });
+  addEventListener("resize", () => { turnTo(cur, "auto"); tilt(); });
+  follow(); tilt();
 }

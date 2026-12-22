@@ -17,7 +17,6 @@
   <p class="lede" id="updated"></p>
   <div id="warn"></div>
   <section class="kpis glass" id="kpis"></section>
-  <nav class="jump" id="jump" aria-label="Jump to a section"></nav>
 
   <h2>Summary by period</h2>
   <p class="lede">Everything Instagram counted on your account in each period, including stories and days you didn't post.</p><details class="how"><summary>How this is counted</summary>Views and engagement cover all reels, posts and stories, so days you didn't post still show numbers. Videos and likes are for the videos you posted in that period. Before daily tracking started, views fall back to those videos, and followers show a dash.</details>
@@ -91,7 +90,7 @@ if (!window.DATA || (!DATA.reels.length && !DATA.followers.length)) {
 <script>
 if (!window.__EMPTY) {
 mark("an");
-setTimeout(sectionRail);
+setTimeout(sectionWheel);
 const ALL = D.reels, R = ALL.filter(r => r.kind !== "post"), $ = id => document.getElementById(id);
 $("updated").textContent = `Updated ${D.updated}. ${R.length} reels tracked.`;
 if (!HAS_VIEWS) $("warn").innerHTML = `<div class="glass warn">Instagram isn't returning views, reach or watch time yet, so likes are shown instead.
