@@ -1,110 +1,68 @@
-# Instagram Media Kit & Analytics
+# Media kit and Analytics
 
-Two pages in one app:
+The two pages at [winterscopex.com/winter-ig](https://winterscopex.com/winter-ig/):
 
-- **Media kit** (the main link): a polished page for brands with your follower count,
-  average views, engagement rate, audience demographics, top reels and growth.
-- **Creator analytics** (add `/creator` to the link): private insights on when to post,
-  which topics pull views, hook strength, early velocity and trial reels.
-- **Posting calendar** (add `/calendar` to the link): a heatmap of how often you post, with
-  views or engagement on each day. Tap a day to see its reels, then open any reel for its
-  first 24 hours, first week and to-date stats.
+- **Media kit** (`site/index.html`), for brands: followers, reel performance, audience, top reels,
+  brand results, and how to work together.
+- **Analytics** (`site/analytics.html`): totals by period, when to post, hashtags, a posting calendar,
+  every post and reel, stories, and sponsored posts.
 
-If the daily sync fails with "Cannot parse access token", re-copy the token from the Meta
-dashboard's **Generate access tokens** section and paste only the token (it starts with `IG`)
-into the `IG_ACCESS_TOKEN` secret.
+Both pages are public, and so are this repository and the numbers saved in it. Don't put anything private here.
 
-A local dashboard that pulls your Instagram video stats (views, reach, likes, comments,
-shares, saves, watch time, skip rate) into a database every day and charts the trends.
+## How the numbers update
 
-## Run it in the cloud (no computer needed)
+Two jobs do it (see the **Actions** tab). Instagram syncs are free.
 
-**Daily sync (GitHub Actions)**
-1. Repo **Settings → Secrets and variables → Actions → New repository secret**:
-   name `IG_ACCESS_TOKEN`, value = your token.
-2. **Actions** tab → **Daily Instagram sync** → **Run workflow** to test it. After that it
-   runs every morning and saves stats to `ig_analytics.db` in the repo.
-3. Optional, for automatic token renewal: create a fine-grained GitHub token with
-   **Secrets: read and write** on this repo and save it as a secret named `GH_PAT`.
-   Without it, replace `IG_ACCESS_TOKEN` with a fresh token every ~60 days
-   (GitHub emails you if the sync starts failing).
+| Job | What it does |
+|---|---|
+| **Daily Instagram sync** | Reads every number, saves it in `ig_analytics.db` and rebuilds the pages in `docs/`. It goes ahead when the last full sync is 7 or more hours old. |
+| **Hourly story sync** | Saves the counts and a small copy of the picture of stories while they are up, because Instagram drops story counts after 24 hours. Also counts reels that are 24 hours or 7 days old right then. |
 
-**Dashboard (Streamlit Community Cloud)**
-1. Sign in at share.streamlit.io with GitHub → **Create app** → pick this repo,
-   branch `main`, file `app.py` → **Deploy**.
-2. In the app's **Settings → Secrets**, paste:
-   ```
-   CONTACT_EMAIL = "you@example.com"       # shows a "Contact for partnerships" button
-   DASHBOARD_PASSWORD = "pick-a-password"  # protects the /creator page
-   CREATOR_TAGLINE = "One line about your content"   # optional, overrides your IG bio
-   CREATOR_NAME = "Your Name"                        # optional
-   IG_ACCESS_TOKEN = "your token"          # optional, makes Sync now work on the site
-   ```
+To update right away: **Actions > Daily Instagram sync > Run workflow**.
 
-Keep the repo **private**, since your stats are committed to it.
+## What the numbers mean
 
-## Run it on your own computer
+- **Gone from Instagram:** a post that was deleted or archived leaves the pages at the next full sync. Its
+  numbers stay in the database, and it returns if the post does.
+- **First 24 hours, first week:** taken from counts around those moments. ≈ means there was none within an hour
+  (or 7 hours, for the week), so the value is worked out from the counts just before and after.
+- **Last 30 and 90 days:** full days in Pacific time, up to and including yesterday.
+- **Averages** leave ads out, and reels less than 3 days old, which are still collecting views.
+- Instagram can keep adjusting its counts for up to 48 hours. It doesn't say which reels are trial reels.
 
-### 1. Install (one time)
+## What you can edit
 
-You need Python 3.10 or newer. Get the code and open a terminal in the folder:
+| File | What it holds |
+|---|---|
+| `partners.json` | The media kit's brand names, brand results and "Work with me". |
+| `flags.json` | Reels tagged as ads by hand. |
+| `deal_ads.json` | Reels confirmed as ads on the deal pages. Copied from there by itself; these win over `flags.json`. |
 
-```
-git clone https://github.com/<your-username>/winter-ig.git
-cd winter-ig
-python -m venv .venv
-# Mac/Linux:
-source .venv/bin/activate
-# Windows:
-.venv\Scripts\activate
+## Settings
 
-pip install -r requirements.txt
-```
+In **Settings > Secrets and variables > Actions**:
 
-### 2. Add your token
+| Name | Kind | What it is |
+|---|---|---|
+| `IG_ACCESS_TOKEN` | secret | The Instagram access token. It only needs to read the account and its insights. |
+| `GH_PAT` | secret, optional | A fine-grained GitHub token for this repository only, with **Secrets: read and write**. Lets the sync save a renewed Instagram token. |
+| `CONTACT_EMAIL` | variable | Shows the "Contact for partnerships" button. |
+| `CREATOR_TAGLINE` | variable, optional | Replaces the Instagram bio on the media kit. |
+| `ACCOUNT_CREATED` | variable, optional | The day the account was made, like `June 15th, 2026`. |
 
-1. Copy `.env.example` to a new file named `.env`
-2. Paste your Instagram access token after `IG_ACCESS_TOKEN=`
-3. Save. Never share or upload `.env`.
+Instagram tokens last about 60 days. One made with **Instagram Login** (it starts with `IG`) is renewed every
+week, as long as `GH_PAT` is set. Any other kind has to be replaced by hand before it ends, or the numbers stop.
 
-### 3. Run it
+## On your own computer
 
 ```
-python sync.py          # pulls your stats (first run takes a minute)
-streamlit run app.py    # opens the dashboard in your browser
+pip install -r requirements.txt pytest
+cp .env.example .env            # paste the token after IG_ACCESS_TOKEN=
+python sync.py                  # reads the numbers
+python build_site.py            # builds the pages in docs/
+python -m http.server -d docs   # shows them at http://localhost:8000
+python -m pytest tests
 ```
 
-You can also press **Sync now** inside the dashboard.
-
-Want to see it before connecting? `python sync.py --demo` fills it with fake data.
-Delete `ig_analytics.db` afterwards to start fresh with your real stats.
-
-### 4. Sync automatically every day
-
-Trends build from daily snapshots, so schedule `sync.py` once a day.
-
-**Mac/Linux** (runs 9am daily): run `crontab -e` and add
-```
-0 9 * * * cd /full/path/to/ig-analytics && .venv/bin/python sync.py >> sync.log 2>&1
-```
-
-**Windows**: open Task Scheduler → Create Basic Task → Daily → Action "Start a program":
-- Program: `C:\full\path\to\ig-analytics\.venv\Scripts\python.exe`
-- Arguments: `sync.py`
-- Start in: `C:\full\path\to\ig-analytics`
-
-## Notes
-
-- **Token refresh:** tokens last 60 days. `sync.py` refreshes it automatically every
-  7 days, as long as it runs at least once in a while. If it ever expires, generate a
-  new one in the Meta dashboard, paste it into `.env`, and delete the `access_token`
-  row by running: `python -c "import db;c=db.connect();c.execute(\"DELETE FROM settings WHERE key='access_token'\");c.commit()"`
-- **Trial reels:** the API doesn't label trial reels, so tick the **Trial** box next
-  to them in the dashboard table. A comparison of trial vs regular reels then appears.
-- **Delays:** Instagram's stats can lag up to 48 hours.
-- **Photos:** only videos are tracked. Use `python sync.py --include-photos` to add photos.
-- Data lives in `ig_analytics.db` (SQLite) on your computer only.
-
-## Ads confirmed on the deal pages
-
-`deal_ads.py` copies the reels confirmed as ads on the Deals page into `deal_ads.json` (checked every hour or so and at each sync). These win over the tags in `flags.json`.
+`app.py` and the files it uses (`media_kit.py`, `creator.py`, `calendar_page.py`, `live.py`, `shared.py`,
+`.streamlit/`) are an older version of these pages for Streamlit. The website doesn't use them.

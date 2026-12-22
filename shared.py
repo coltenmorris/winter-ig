@@ -50,7 +50,7 @@ def load():
 def _load(_mtime: float):
     conn = db.connect()
     q = lambda sql: pd.read_sql(sql, conn)
-    media, snaps = q("SELECT * FROM media"), q("SELECT * FROM media_snapshots")
+    media, snaps = q("SELECT * FROM media WHERE gone_on IS NULL"), q("SELECT * FROM media_snapshots")
     acct = q("SELECT * FROM account_snapshots ORDER BY captured_date")
     daily = q("SELECT * FROM account_daily ORDER BY captured_date")
     demo = q("SELECT * FROM demographics")

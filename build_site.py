@@ -5,6 +5,7 @@
 Copies the page templates from site/ and writes docs/data.js with your latest stats.
 """
 import json
+import math
 import os
 import shutil
 import sqlite3
@@ -14,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 import db
 import flags as flags_mod
+import pictures
 
 ROOT = Path(__file__).parent
 SRC, OUT = ROOT / "site", ROOT / "docs"
@@ -26,9 +28,7 @@ def num(v):
     return None if v is None else (round(v, 4) if isinstance(v, float) else v)
 
 
-def stats(row: sqlite3.Row | None) -> dict | None:
-    if row is None:
-        return None
+def stats(row) -> dict:
     d = {k: num(row[k]) for k in METRICS}
     # Instagram returns 0 for metrics it doesn't supply; treat impossible zeros as missing.
     if d["views"]:
@@ -44,6 +44,34 @@ def stats(row: sqlite3.Row | None) -> dict | None:
     d["watch_s"] = round(d["avg_watch_ms"] / 1000, 1) if d["avg_watch_ms"] else None
     d["date"] = row["captured_date"]
     return d
+
+
+def at_mark(counts: list, hours: float) -> dict | None:
+    """Stats at `hours` hours after posting, from the counts taken around that moment. One from (almost)
+    that moment is used as it is. Otherwise the value is worked out between the counts just before and
+    after it, on the curve views usually follow (fast at first, then slower), and marked est so the page
+    shows ≈. None when no count is close enough to say."""
+    before = [c for c in counts if 0 < c[0] <= hours][-1:]
+    after = [c for c in counts if c[0] >= hours][:1]
+    if not before + after:
+        return None
+    age, row = min(before + after, key=lambda c: abs(c[0] - hours))
+    off = abs(age - hours) / hours
+    if off <= db.EXACT:
+        return timed_stats(row)
+    if not after or off > db.CLOSE and not (before and before[0][0] >= hours / 2 and after[0][0] <= hours * 2):
+        return None
+    if not before:
+        return {**timed_stats(row), "est": True}
+    (a, lo), (b, hi) = before[0], after[0]
+    lo, hi, f = timed_stats(lo), timed_stats(hi), math.log(hours / a) / math.log(b / a)
+    mid = {k: hi[k] if lo[k] is None or hi[k] is None else lo[k] + (hi[k] - lo[k]) * f for k in METRICS}
+    whole = {k: v if v is None or k in ("avg_watch_ms", "skip_rate") else round(v) for k, v in mid.items()}
+    return {**stats({**whole, "captured_date": hi["date"]}), "est": True}
+
+
+def timed_stats(row) -> dict:
+    return stats({**dict(row), "captured_date": row["captured_at"][:10]})
 
 
 def partner_info() -> dict:
@@ -66,43 +94,14 @@ def build():
     fl = flags_mod.load_flags()
     kit = partner_info()
     reels = []
-    for m in conn.execute("SELECT * FROM media ORDER BY posted_at DESC"):
+    for m in conn.execute("SELECT * FROM media WHERE gone_on IS NULL ORDER BY posted_at DESC"):
         posted = datetime.fromisoformat(m["posted_at"].replace("+0000", "+00:00")).astimezone(TZ)
         snaps = conn.execute("SELECT * FROM media_snapshots WHERE media_id=? ORDER BY captured_date",
                              (m["id"],)).fetchall()
         if not snaps:
             continue
         aged = [((datetime.fromisoformat(s["captured_date"]).date() - posted.date()).days, s) for s in snaps]
-
-        def at(day, slack):
-            """Stats at `day` days old: the sync closest after that mark, or, when the syncs around it
-            were missed, an estimate drawn on a straight line between the syncs just before and after
-            (at most 12 days apart), marked est so the page shows it as approximate."""
-            before = None
-            for age, s in aged:
-                if age >= day:
-                    if age <= day + slack:
-                        return stats(s)
-                    if before is None or age - before[0] > 12 or before[0] < 0:
-                        return None
-                    lo, hi = stats(before[1]), stats(s)
-                    f = (day - before[0]) / (age - before[0])
-                    mid = {}
-                    for k, v in hi.items():
-                        a = lo.get(k)
-                        mid[k] = (v if a is None or v is None or not isinstance(v, (int, float)) or isinstance(v, bool) else
-                                  round(a + (v - a) * f, 4 if k in ("engagement", "skip_rate") else 1))
-                    for k in ("views", "reach", "likes", "comments", "shares", "saved", "interactions", "total_interactions"):
-                        if isinstance(mid.get(k), float):
-                            mid[k] = int(round(mid[k]))
-                    last = stats(snaps[-1])  # an estimate never shows more than the reel has today
-                    for k, v in mid.items():
-                        if isinstance(v, (int, float)) and not isinstance(v, bool) and isinstance(last.get(k), int) and v > last[k]:
-                            mid[k] = last[k]
-                    mid["est"] = True
-                    return mid
-                before = (age, s)
-            return None
+        marks = {k: at_mark(db.timed(conn, m["id"]), hours) for k, hours in db.MARKS.items()}
 
         caption = m["caption"] or ""
         reels.append({
@@ -113,7 +112,7 @@ def build():
             "thumb": m["thumbnail_url"], "link": m["permalink"], "trial": bool(m["is_trial"]) or m["id"] in fl["trial"],
             "ad": m["id"] in fl["ads"], "brand": fl["ads"].get(m["id"], {}).get("brand", ""),
             "kind": db.media_kind(m["media_type"], m["product_type"]), "media_type": m["media_type"],
-            "h24": at(1, 1), "week": at(7, 2), "total": stats(snaps[-1]),
+            **marks, "total": stats(snaps[-1]),
             "series": [[age, s["views"] if s["views"] is not None else s["likes"]] for age, s in aged],
         })
 
@@ -122,7 +121,7 @@ def build():
                              ORDER BY s.posted_at DESC"""):
         posted = datetime.fromisoformat(s["posted_at"].replace("+0000", "+00:00")).astimezone(TZ)
         stories.append({"id": s["id"], "posted": posted.strftime("%Y-%m-%dT%H:%M"), "ts": int(posted.timestamp() * 1000),
-                        "date": posted.strftime("%Y-%m-%d"), "type": s["media_type"], "thumb": s["thumbnail_url"],
+                        "date": posted.strftime("%Y-%m-%d"), "type": s["media_type"], "thumb": pictures.link(s["id"], s["thumbnail_url"]),
                         "link": s["permalink"], **{c: s[c] for c in db.STORY_COLS}})
 
     followers = [{"date": r["captured_date"], "n": r["followers"]}

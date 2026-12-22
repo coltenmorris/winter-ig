@@ -1,7 +1,8 @@
 name: Hourly story sync
 
 # Instagram only keeps story stats for 24 hours after a story is posted, so this checks every hour
-# for live stories and saves their latest numbers. When no story is up, nothing is committed.
+# for live stories and saves their latest numbers and a small copy of their picture. It also counts reels
+# that are 24 hours or 7 days old right then. When there is neither, nothing is committed.
 # GitHub skips most scheduled runs, so there are four start times an hour; a run stops early when
 # the numbers were saved less than 40 minutes ago.
 on:
@@ -29,7 +30,7 @@ jobs:
       - name: Were story stats saved in the last 40 minutes?
         id: recent
         run: |
-          last=$(git log -1 --format=%ct --grep='^Story stats' || true)
+          last=$(git log -1 --format=%ct --grep='^Story' || true)
           if [ "${{ github.event_name }}" = "schedule" ] && [ $(( $(date +%s) - ${last:-0} )) -lt 2400 ]; then
             echo "Saved recently; not asking Instagram again."; echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
@@ -39,9 +40,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install requests pandas python-dotenv
+        run: pip install requests pandas python-dotenv pillow
 
-      - name: Save live story stats
+      - name: Save live story stats and reels at their 24-hour or 7-day mark
         if: steps.recent.outputs.skip != 'true'
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
@@ -56,10 +57,12 @@ jobs:
           CREATOR_TAGLINE: ${{ vars.CREATOR_TAGLINE }}
           ACCOUNT_CREATED: ${{ vars.ACCOUNT_CREATED }}
         run: |
-          if git diff --quiet ig_analytics.db deal_ads.json; then
-            echo "No live stories and no newly confirmed ads, nothing to save."
+          pictures=$(git status --porcelain docs/stories)
+          if git diff --quiet ig_analytics.db deal_ads.json && [ -z "$pictures" ]; then
+            echo "No live stories, no reel at a mark and no newly confirmed ads, nothing to save."
           else
-            what="Story stats"; git diff --quiet ig_analytics.db && what="Ads confirmed on the deal pages"
+            what="Story and new-reel counts"
+            git diff --quiet ig_analytics.db && [ -z "$pictures" ] && what="Ads confirmed on the deal pages"
             python build_site.py
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

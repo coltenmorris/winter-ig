@@ -3,9 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Media Kit</title>
+<title>Media kit | winter scopex</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text x=%2250%22 y=%2254%22 text-anchor=%22middle%22 dominant-baseline=%22middle%22 font-size=%2280%22>❄️</text></svg>">
-<meta name="description" content="Instagram creator media kit with audience and performance stats.">
+<meta name="description" content="Audience, reel performance and brand partnerships for @winterscopex on Instagram.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="winter scopex">
+<meta property="og:title" content="winter scopex | Media kit">
+<meta property="og:description" content="Audience, reel performance and brand partnerships for @winterscopex on Instagram.">
+<meta property="og:url" content="https://winterscopex.com/winter-ig/">
+<meta property="og:image" content="https://winterscopex.com/winter-ig/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="winter scopex, media kit, @winterscopex on Instagram">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="thermal.css">
 </head>
@@ -34,24 +44,9 @@ if (!window.DATA || (!DATA.reels.length && !DATA.followers.length)) {
 if (!window.__EMPTY) {
 mark("kit");
 const P = D.profile, R = D.reels.filter(r => r.kind !== "post" && !r.ad);
-const now = Date.now(), DAY = 864e5;
 const followers = D.followers.length ? D.followers[D.followers.length - 1].n : null;
-const HP = headlinePool(), pool = HP.reels;
-// The middle value: half the reels did better, half did worse. One viral reel can't pull it up.
-const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return !s.length ? null : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const HP = headlinePool();
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
-const mains = pool.map(r => val(r)).filter(v => v != null);
-const engs = pool.map(r => r.total && r.total.engagement).filter(v => v != null);
-// The same figures as they stood a month ago: reels posted 30+ days ago, same window rules.
-const ageAt = (r, back) => ageDays(r) - back;
-const thenR = R.filter(r => ageAt(r, 30) >= 0);
-const thenRecent = thenR.filter(r => ageAt(r, 30) <= 90 && ageAt(r, 30) >= 3);
-const thenPool = thenRecent.length >= 3 ? thenRecent : thenR;
-const prevMain = avg(thenPool.map(r => val(r)).filter(v => v != null));
-const prevEng = avg(thenPool.map(r => r.total && r.total.engagement).filter(v => v != null));
-const lastMonth = (cur, prev, show) => (prev == null || cur == null) ? "" :
-  `<div class="lm">${cur > prev ? '<span class="up" aria-label="up from last month">&#9650;</span>' : ""}Last month ${show(prev)}</div>`;
-const first = R.length ? dt(R[R.length - 1].posted) : new Date();
 const contact = D.contact ? `<a class="btn" href="mailto:${esc(D.contact)}?subject=${encodeURIComponent("Partnership with @" + P.username)}">Contact for partnerships</a>` : "";
 const avatar = P.pic ? `<img class="avatar" src="${esc(P.pic)}" alt="" referrerpolicy="no-referrer">` : `<div class="avatar">${esc((P.name || P.username || "?")[0])}</div>`;
 
@@ -70,10 +65,10 @@ let html = `
   </div>
 </section>
 <div class="script">media kit</div>
-<div class="seg winseg" role="group" aria-label="Time range for the first three numbers" id="winseg">
+<div class="seg winseg" role="group" aria-label="Time range" id="winseg">
   <button data-w="30" aria-pressed="false">Last 30 days</button><button data-w="90" aria-pressed="true">Last 90 days</button><button data-w="all" aria-pressed="false">All time</button></div>
 <section class="board glass six" id="board"></section>`;
-// First three numbers follow the time-range switch (90 days by default)
+// Every number but the top reel follows the time-range switch (90 days by default)
 function windowStats(w) {
   const done = R.filter(r => ageDays(r) >= 3);           // reels still collecting views are left out
   const pool = w === "90" ? HP.reels : w === "30" ? done.filter(r => ageDays(r) <= 30) : (done.length ? done : R);
@@ -102,7 +97,6 @@ function renderBoard(w) {
 
 // Audience: viewers this month or followers, with a switch
 const AUD = D.audiences || (Object.keys(D.demographics || {}).length ? { [D.demo_source]: D.demographics } : {});
-const AUD_PREV = D.audiences_prev || {};
 const audNames = Object.keys(AUD).sort((a, b) => (a === "followers" ? -1 : 1));
 let DN = null; try { DN = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) {}
 const COUNTRY = new Proxy({}, { get: (_, k) => { try { return DN ? DN.of(k) : k; } catch (e) { return k; } } });
@@ -118,15 +112,13 @@ function audienceLine(d) {
   return bits.length ? `<p class="audline">${bits.join(", ")}</p>` : "";
 }
 function renderAudience(name) {
-  const demo = AUD[name], PREV = AUD_PREV[name] || {}, hasPrev = Object.keys(PREV).length > 0;
-  const prevShare = (key, k) => { const t = totalFor(PREV, key); return t ? ((PREV[key] || {})[k] || 0) / t : 0; };
-  const change = () => "";  // month-over-month change notes are turned off
+  const demo = AUD[name];
   const bars = (obj, { sortByValue = true, top = 6, names = {}, key } = {}) => {
-    let rows = Object.entries(obj); const tot = totalFor(demo, key), pv = PREV[key];
+    let rows = Object.entries(obj); const tot = totalFor(demo, key);
     rows = sortByValue ? rows.sort((a, b) => b[1] - a[1]).slice(0, top) : rows.sort();
     const peak = Math.max(...rows.map(r => r[1]));
     return `<div class="glass panel bars">${rows.map(([k, v]) => `<div class="row"><span class="lbl">${esc((names[k] || k).split(",")[0])}</span>
-      <span class="track"><span class="fill" style="display:block;width:${(v / peak * 100).toFixed(1)}%"></span></span><span class="pct">${v / tot < .005 ? "<1" : Math.round(v / tot * 100)}%</span>${change(v / tot, key, k)}</div>`).join("")}</div>`;
+      <span class="track"><span class="fill" style="display:block;width:${(v / peak * 100).toFixed(1)}%"></span></span><span class="pct">${pct(v / tot)}</span></div>`).join("")}</div>`;
   };
   let h = audienceLine(demo) + `<p class="lede">${name === "viewers" ? `Everyone who viewed @${esc(P.username)}'s posts and reels since ${esc(D.viewers_since || "tracking began")}, added up month by month (Instagram only reports viewers one month at a time).` : "Followers, as reported by Instagram."}
     Country shares are out of the whole audience; Instagram lists the top 45 countries.
@@ -140,7 +132,7 @@ function renderAudience(name) {
     raw.map((r, i) => [r - pc[i], i]).sort((a, b) => b[0] - a[0]).slice(0, 100 - pc.reduce((a, b) => a + b, 0)).forEach(([, i]) => pc[i]++);
     h += `<h3>Gender</h3><div class="glass panel"><div style="display:flex;height:8px;margin:6px 0 10px">
       ${parts.map(([, , col], i) => `<span style="width:${shares[i] * 100}%;background:${col}"></span>`).join("")}</div>
-      <div class="na" style="font-size:.92rem;color:var(--stone)">${parts.map(([n, c, col], i) => `<span style="white-space:nowrap"><i style="display:inline-block;width:10px;height:10px;margin-right:6px;background:${col}"></i>${n} ${pc[i]}%${change(shares[i], "gender", c)}</span>`).join(" &nbsp; ")}</div>
+      <div class="na" style="font-size:.92rem;color:var(--stone)">${parts.map(([n, , col], i) => `<span style="white-space:nowrap"><i style="display:inline-block;width:10px;height:10px;margin-right:6px;background:${col}"></i>${n} ${pc[i]}%</span>`).join(" &nbsp; ")}</div>
       ${known < 100 ? `<p class="note" style="margin:10px 0 0">Out of the ${known}% who share a gender with Instagram.</p>` : ""}</div>`;
   }
   h += `</div><div class="demo-age">`;
@@ -194,7 +186,7 @@ if (SERVICES.length || contact) html += `<h2>Work with me</h2>
   ${SERVICES.length ? `<dl class="services">${SERVICES.map(s => `<div><dt>${esc(s.name)}</dt><dd>${esc(s.detail)}</dd></div>`).join("")}</dl>` : ""}
   ${D.service_note ? `<p class="lede svc-note">${esc(D.service_note)}</p>` : ""}${contact}`;
 
-html += `<div class="foot">Numbers come directly from the Instagram API and update daily. Last updated ${esc(D.updated)}.</div>`;
+html += `<div class="foot">Numbers come from Instagram and update a few times a day. Last updated ${esc(D.updated)}.</div>`;
 document.getElementById("app").innerHTML = html;
 renderBoard("90");
 document.getElementById("winseg").addEventListener("click", e => { const b = e.target.closest("button[data-w]"); if (b) renderBoard(b.dataset.w); });

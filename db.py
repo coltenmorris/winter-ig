@@ -1,5 +1,6 @@
 """SQLite storage: one row per video, plus a daily snapshot of each video's stats."""
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 
 DB_PATH = Path(__file__).with_name("ig_analytics.db")
@@ -22,6 +23,14 @@ CREATE TABLE IF NOT EXISTS media_snapshots (
     shares INTEGER, saved INTEGER, total_interactions INTEGER, reposts INTEGER,
     avg_watch_ms REAL, total_watch_ms REAL, skip_rate REAL,
     PRIMARY KEY (media_id, captured_date)
+);
+CREATE TABLE IF NOT EXISTS media_timed (
+    media_id TEXT,
+    captured_at TEXT,
+    views INTEGER, reach INTEGER, likes INTEGER, comments INTEGER,
+    shares INTEGER, saved INTEGER, total_interactions INTEGER, reposts INTEGER,
+    avg_watch_ms REAL, total_watch_ms REAL, skip_rate REAL,
+    PRIMARY KEY (media_id, captured_at)
 );
 CREATE TABLE IF NOT EXISTS account_snapshots (
     captured_date TEXT PRIMARY KEY,
@@ -59,6 +68,8 @@ def connect() -> sqlite3.Connection:
     for c in ("follows", "unfollows"):  # added after the first databases were made
         if c not in cols:
             conn.execute(f"ALTER TABLE account_daily ADD COLUMN {c} INTEGER")
+    if "gone_on" not in {r[1] for r in conn.execute("PRAGMA table_info(media)")}:
+        conn.execute("ALTER TABLE media ADD COLUMN gone_on TEXT")  # the day a post was first missing from Instagram
     return conn
 
 
@@ -86,15 +97,63 @@ def upsert_media(conn, m: dict):
     )
 
 
+def mark_gone(conn, listed: list[str], today: str) -> int:
+    """Note which posts are no longer on Instagram (deleted or archived), so the pages leave them out.
+    `listed` is every post Instagram lists now. A post that is back loses its mark. A list with less than
+    half of the posts we know is a hiccup at Instagram, not a clean-up, and changes nothing."""
+    listed = set(listed)
+    conn.executemany("UPDATE media SET gone_on=NULL WHERE id=?", [(i,) for i in listed])
+    here = {r[0] for r in conn.execute("SELECT id FROM media WHERE gone_on IS NULL")}
+    gone = here - listed
+    if len(listed) < len(here) / 2:
+        return 0
+    conn.executemany("UPDATE media SET gone_on=? WHERE id=?", [(today, i) for i in gone])
+    return len(gone)
+
+
+def _counts(ins: dict) -> tuple:
+    return (ins.get("views"), ins.get("reach"), ins.get("likes"),
+            ins.get("comments"), ins.get("shares"), ins.get("saved"),
+            ins.get("total_interactions"), ins.get("reposts"),
+            ins.get("ig_reels_avg_watch_time"), ins.get("ig_reels_video_view_total_time"),
+            ins.get("reels_skip_rate"))
+
+
 def upsert_snapshot(conn, media_id: str, date: str, ins: dict):
-    conn.execute(
-        """INSERT OR REPLACE INTO media_snapshots VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (media_id, date, ins.get("views"), ins.get("reach"), ins.get("likes"),
-         ins.get("comments"), ins.get("shares"), ins.get("saved"),
-         ins.get("total_interactions"), ins.get("reposts"),
-         ins.get("ig_reels_avg_watch_time"), ins.get("ig_reels_video_view_total_time"),
-         ins.get("reels_skip_rate")),
-    )
+    conn.execute("INSERT OR REPLACE INTO media_snapshots VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                 (media_id, date, *_counts(ins)))
+
+
+MARKS = {"h24": 24, "week": 168}  # hours after posting
+EXACT, CLOSE = 1 / 24, .15        # how far off a count may be: 1 hour and 3.6 hours at the 24-hour mark
+
+
+def age_hours(posted_at: str, at: datetime) -> float:
+    return (at - datetime.fromisoformat(posted_at.replace("+0000", "+00:00"))).total_seconds() / 3600
+
+
+def timed(conn, media_id: str) -> list[tuple[float, sqlite3.Row]]:
+    """The timed counts of one post as (hours after posting, row), oldest first."""
+    cur = conn.cursor()
+    cur.row_factory = sqlite3.Row
+    return [(age_hours(r["posted_at"], datetime.fromisoformat(r["captured_at"])), r) for r in cur.execute(
+        "SELECT t.*, m.posted_at FROM media_timed t JOIN media m ON m.id = t.media_id WHERE t.media_id=? "
+        "ORDER BY t.captured_at", (media_id,))]
+
+
+def save_timed(conn, media_id: str, at: datetime, ins: dict):
+    """Keep a count with the moment it was taken, for the "first 24 hours" and "first week" numbers.
+    Only the last count before each mark and the first one after it are kept."""
+    if ins.get("views") is None:
+        return
+    conn.execute("INSERT OR REPLACE INTO media_timed VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                 (media_id, at.astimezone(timezone.utc).isoformat(timespec="seconds"), *_counts(ins)))
+    rows, keep = timed(conn, media_id), set()
+    for hours in MARKS.values():
+        keep.update(r["captured_at"] for _, r in [x for x in rows if x[0] <= hours][-1:])
+        keep.update(r["captured_at"] for _, r in [x for x in rows if x[0] >= hours][:1])
+    conn.executemany("DELETE FROM media_timed WHERE media_id=? AND captured_at=?",
+                     [(media_id, r["captured_at"]) for _, r in rows if r["captured_at"] not in keep])
 
 
 def upsert_account(conn, date: str, me: dict):

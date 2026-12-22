@@ -6,6 +6,9 @@ Works with both kinds of token Meta hands out:
   Instagram account ID found through your Pages or business portfolio
 """
 import os
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
 import requests
 
 IG_HOST = "https://graph.instagram.com"
@@ -39,6 +42,11 @@ MEDIA_FIELDS = [
 
 class InstagramError(Exception):
     pass
+
+
+def midnight(day: date) -> int:
+    """The start of a day in Los Angeles, which is how Instagram splits this account's days."""
+    return int(datetime(day.year, day.month, day.day, tzinfo=ZoneInfo("America/Los_Angeles")).timestamp())
 
 
 class InstagramClient:
@@ -156,12 +164,8 @@ class InstagramClient:
         for one past day. `day` is a date in the local (Pacific) time zone.
         The window ends one second before midnight: Instagram counts whole days, so a window that
         touches the next midnight (or has no window at all) also adds in the next day."""
-        import time
-        from datetime import datetime, timedelta
-        nxt = day + timedelta(days=1)
         window = {"period": "day", "metric_type": "total_value",
-                  "since": int(time.mktime(datetime(day.year, day.month, day.day).timetuple())),
-                  "until": int(time.mktime(datetime(nxt.year, nxt.month, nxt.day).timetuple())) - 1}
+                  "since": midnight(day), "until": midnight(day + timedelta(days=1)) - 1}
         out = {}
         for m in ["reach", "views", "accounts_engaged", "total_interactions"]:
             try:
@@ -178,17 +182,18 @@ class InstagramClient:
             pass  # not ready yet (it can take a day), asked again at the next sync
         return out
 
-    def account_total(self, metric: str, days: int = 30):
-        """Account-wide total for the last `days` days. Instagram allows at most 30 days per request,
-        so longer spans are added up from back-to-back 30-day windows."""
-        import time
-        until, start, total = int(time.time()), int(time.time()) - days * 86400, 0
-        while until > start:
-            since = max(start, until - 30 * 86400)
+    def account_total(self, metric: str, days: int = 30, today=None):
+        """Account-wide total of a count that adds up (like views) for the last `days` full days, yesterday
+        included. Instagram counts every day whose midnight falls inside the window, and allows at most 30
+        days per request, so the days are asked for in blocks of up to four weeks that never share a day."""
+        end = today or date.today()
+        start, total = end - timedelta(days=days), 0
+        while start < end:
+            stop = min(end, start + timedelta(days=28))
             r = self._get(f"{self.uid}/insights", {"metric": metric, "period": "day", "metric_type": "total_value",
-                                                   "since": since, "until": until})
+                                                   "since": midnight(start), "until": midnight(stop) - 1})
             total += r["data"][0]["total_value"]["value"] or 0
-            until = since
+            start = stop
         return total
 
     def demographics(self, metric: str = "follower_demographics", timeframe: str = "this_month") -> dict:

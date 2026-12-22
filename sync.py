@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
 import db
+import pictures
 from ig_client import InstagramClient, InstagramError
 
 load_dotenv()
@@ -91,16 +92,8 @@ def run_sync(log=print, include_photos: bool = True) -> int:
     db.upsert_account(conn, today, me)
     db.save_profile(conn, me)
     refresh_daily(conn, client, log)
-    # True 30-day totals straight from Instagram (no need to wait for 30 days of daily syncs)
-    for metric in ("views", "reach"):
-        try:
-            db.set_setting(conn, f"{metric}_30d", client.account_total(metric, 30))
-            db.set_setting(conn, "totals_30d_asof", today)
-        except (InstagramError, KeyError, IndexError) as e:
-            log(f"Could not get 30-day {metric}: {e}")
-    # Views for the media kit's 90-day and all-time switch (all time = since the account was created)
-    created = account_created_date()
-    for key, days in (("views_90d", 90), ("views_all", (date.today() - created).days + 1)):
+    # Views in the last 30 and 90 full days and since the account was made, for the media kit's switch
+    for key, days in (("views_30d", 30), ("views_90d", 90), ("views_all", (date.today() - account_created_date()).days)):
         try:
             db.set_setting(conn, key, client.account_total("views", days))
         except (InstagramError, KeyError, IndexError) as e:
@@ -137,8 +130,14 @@ def run_sync(log=print, include_photos: bool = True) -> int:
         ins.setdefault("likes", m.get("like_count"))
         ins.setdefault("comments", m.get("comments_count"))
         db.upsert_snapshot(conn, m["id"], today, ins)
+        now = datetime.now(timezone.utc)
+        if db.age_hours(m["timestamp"], now) <= 2 * db.MARKS["week"]:
+            db.save_timed(conn, m["id"], now, ins)
         if i % 10 == 0:
             log(f"  {i}/{len(videos)}")
+    gone = db.mark_gone(conn, [m["id"] for m in media], today)
+    if gone:
+        log(f"{gone} post{' is' if gone == 1 else 's are'} no longer on Instagram, so the pages leave {'it' if gone == 1 else 'them'} out.")
     conn.commit()
     if videos and client.insight_errors and len(client.insight_errors) >= len(videos):
         log("WARNING: Instagram returned no views/reach/watch-time insights. Only likes and comments were saved.")
@@ -209,8 +208,32 @@ def sync_stories(conn=None, client: InstagramClient | None = None, log=print) ->
     for s in stories:
         db.upsert_story(conn, s, now, client.story_insights(s["id"]))
     conn.commit()
+    for i, url in conn.execute("SELECT id, thumbnail_url FROM stories").fetchall():
+        try:
+            pictures.save(i, url)
+        except Exception as e:  # the numbers matter more than a picture
+            log(f"Could not save a story picture ({type(e).__name__}); the next run tries again.")
     log(f"Saved stats for {len(stories)} live stor{'y' if len(stories) == 1 else 'ies'}.")
     return len(stories)
+
+
+def sync_marks(conn, client: InstagramClient, log=print) -> int:
+    """Count the reels that are 24 hours or 7 days old right now, once per mark. The full syncs are hours
+    apart; the story job runs more often, so it can catch those moments."""
+    now, n = datetime.now(timezone.utc), 0
+    for i, posted, media_type, product in conn.execute(
+            "SELECT id, posted_at, media_type, product_type FROM media WHERE gone_on IS NULL").fetchall():
+        age = db.age_hours(posted, now)
+        for hours in db.MARKS.values():
+            first, last = hours * (1 - db.EXACT), hours * (1 + db.CLOSE)
+            if first <= age <= last and not any(a >= first for a, _ in db.timed(conn, i)):
+                db.save_timed(conn, i, datetime.now(timezone.utc),
+                              client.media_insights(i, db.media_kind(media_type, product) == "reel"))
+                n += 1
+    conn.commit()
+    if n:
+        log(f"Counted {n} reel{'' if n == 1 else 's'} at 24 hours or 7 days old.")
+    return n
 
 
 def seed_demo(days: int = 75, n_videos: int = 28):
@@ -288,7 +311,10 @@ if __name__ == "__main__":
     else:
         try:
             if a.stories_only:
-                sync_stories()
+                conn = db.connect()
+                client = InstagramClient(get_token(conn))
+                sync_stories(conn, client)
+                sync_marks(conn, client)
             else:
                 run_sync(include_photos=not a.videos_only)
         except InstagramError as e:

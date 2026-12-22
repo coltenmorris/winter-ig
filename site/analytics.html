@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Creator Analytics</title>
+<title>Analytics | winter scopex</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text x=%2250%22 y=%2254%22 text-anchor=%22middle%22 dominant-baseline=%22middle%22 font-size=%2280%22>❄️</text></svg>">
 <meta name="robots" content="noindex">
+<meta name="description" content="Instagram analytics for @winterscopex.">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="thermal.css">
 </head>
@@ -13,6 +14,7 @@
 <div class="thermal" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="wrap">
   <nav class="top" aria-label="winterscopex.com"><a class="home" href="/">Home</a><a class="priv" href="/sponsor-tracker/" hidden>Deals</a><a class="priv" href="/sponsor-tracker/unanswered.html" hidden>Unanswered</a><a href="index.html" data-p="kit">Media kit</a><a href="analytics.html" data-p="an">Analytics</a></nav>
+  <main>
   <h1 style="font-size:clamp(2.6rem,7vw,5rem);line-height:.92;letter-spacing:-.05em">Creator analytics</h1>
   <p class="lede" id="updated"></p>
   <div id="warn"></div>
@@ -70,7 +72,8 @@
   <div class="glass" id="adlist" style="margin-top:14px"></div>
   </section>
 
-  <div class="foot">Data from the Instagram API, refreshed by the daily sync.</div>
+  <div class="foot">Numbers come from Instagram and update a few times a day.</div>
+  </main>
 </div>
 <script src="data.js"></script>
 <script>
@@ -117,7 +120,7 @@ $("kpis").innerHTML = `<div><div class="v">${fmt(fol)}</div>${f30 ? chg(fol, f30
 (function stories() {
   const S = (D.stories || []).slice().sort((a, b) => a.ts - b.ts);
   if (!S.length) {
-    $("stlede").textContent = "No stories saved yet. Each story's stats are saved every hour while it's live. Instagram deletes story stats 24 hours after posting, so stories from before this started can't be added.";
+    $("stlede").textContent = "No stories saved yet. Each story's stats are saved while it's live. Instagram deletes story stats 24 hours after posting, so stories from before this started can't be added.";
     $("stkpis").remove(); return;
   }
   const sv = s => s.views ?? s.reach;
@@ -130,7 +133,7 @@ $("kpis").innerHTML = `<div><div class="v">${fmt(fol)}</div>${f30 ? chg(fol, f30
   const follows = sum(nums("follows")), replies = nums("replies");
   $("stlede").textContent = `${pool.length} ${pool.length === 1 ? "story" : "stories"} posted, ${lbl}.` +
     (follows ? ` ${fmt(follows)} new follow${follows === 1 ? "" : "s"} came from stories.` : "") +
-    " Numbers are saved every hour, so each story keeps its last count before Instagram expires it after 24 hours.";
+    " Each story keeps the last count saved before Instagram removed it, 24 hours after posting.";
   $("stkpis").innerHTML = `<div><div class="v">${fmt(avg(viewsArr))}</div><div class="k">Avg views per story</div></div>
     <div><div class="v">${fmt(avg(nums("reach")))}</div><div class="k">Avg accounts reached</div></div>
     <div><div class="v">${exitRate != null ? pct(exitRate) : "n/a"}</div><div class="k">Exit rate (left your stories)</div></div>
@@ -140,7 +143,7 @@ $("kpis").innerHTML = `<div><div class="v">${fmt(fol)}</div>${f30 ? chg(fol, f30
   S.forEach(s => (days[s.date] ||= []).push(s));
   const keys = Object.keys(days).sort().reverse();
   const card = s => `<div class="scard">
-      <div class="thumb sthumb">${s.thumb ? `<img src="${esc(s.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</div>
+      ${picture(s.thumb, "sthumb")}
       <div class="st-t">${fmtTime(s.posted)}</div>
       <div class="st-v">${fmt(sv(s))} <span>${s.views != null ? "views" : "reached"}</span></div>
       <dl><dt>Reach</dt><dd>${fmt(s.reach)}</dd><dt>Replies</dt><dd>${fmt(s.replies)}</dd>
@@ -241,15 +244,18 @@ function renderSummary(g) {
     : new Date(k + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const labelW = 56, step = Math.max(1, Math.ceil(labelW / bw)), n = pts.length;
   const pad = { l: 44, r: 8, t: 10, b: 30 }, h = w < 500 ? 190 : 220;
+  const early = pts.map(k => HAS_VIEWS && !P[k].adays), mixed = early.some(Boolean) && !early.every(Boolean);
+  const best = Math.max(...vals.filter((_, i) => !mixed || !early[i]));
   const max = Math.max(...vals, 1), Y = v => h - pad.b - v / max * (h - pad.t - pad.b);
   $("pchart").innerHTML = pts.length ? `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${MAIN_LABEL} per period">
     ${[0, .5, 1].map(f => `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(max * f)}" y2="${Y(max * f)}" stroke="rgba(211,219,207,.12)"/><text x="${pad.l - 6}" y="${Y(max * f) + 4}" text-anchor="end">${fmt(max * f)}</text>`).join("")}
     ${pts.map((k, i) => { const cx = pad.l + i * bw + bw / 2, ly = h - pad.b + 16, lab = (n - 1 - i) % step === 0;
       const anchor = cx - labelW / 2 < pad.l - 6 ? "start" : cx + labelW / 2 > w ? "end" : "middle";
       const lx = anchor === "start" ? Math.max(cx - bw / 2, 4) : anchor === "end" ? Math.min(cx + bw / 2, w) : cx;
-      return `<rect x="${pad.l + i * bw + bw * .15}" y="${Y(vals[i])}" width="${Math.max(bw * .7, 1.5)}" height="${h - pad.b - Y(vals[i])}" fill="${vals[i] === max ? "#E6D49C" : "#4E6A47"}"><title>${periodLabel(k, g)}: ${vals[i].toLocaleString()} ${MAIN_LABEL}</title></rect>`
+      return `<rect x="${pad.l + i * bw + bw * .15}" y="${Y(vals[i])}" width="${Math.max(bw * .7, 1.5)}" height="${h - pad.b - Y(vals[i])}" fill="${mixed && early[i] ? "rgba(78,106,71,.3)" : vals[i] === best ? "#E6D49C" : "#4E6A47"}"${mixed && early[i] ? ' stroke="#4E6A47"' : ""}><title>${periodLabel(k, g)}: ${vals[i].toLocaleString()} ${MAIN_LABEL}</title></rect>`
         + (lab ? `<line x1="${cx}" x2="${cx}" y1="${h - pad.b}" y2="${h - pad.b + 4}" stroke="rgba(211,219,207,.35)"/><text x="${lx}" y="${ly}" text-anchor="${anchor}">${short(k)}</text>` : ""); }).join("")}
-  </svg>` : `<p class="lede">No videos yet.</p>`;
+  </svg>${mixed ? `<p class="note">Faint bars are from before daily tracking began, so they only count the views so far on the reels posted then. The others count every view the account got.</p>` : ""}`
+    : `<p class="lede">No videos yet.</p>`;
 }
 $("gran").addEventListener("click", e => {
   const b = e.target.closest("button[data-g]"); if (!b) return;
@@ -325,8 +331,9 @@ const nice = k => fmtDate(k + "T12:00", { month: "short", day: "numeric", year: 
 const what = r => r.kind === "post" ? (r.media_type === "CAROUSEL_ALBUM" ? "Carousel" : "Post") : "Reel";
 
 const rowHead = name => `<div class="rl head"><span>${name}</span><span class="n">${HAS_VIEWS ? "Views" : "Likes"}</span><span class="n">${HAS_VIEWS ? "Engagement" : "Comments"}</span><span class="n hide-sm">${HAS_VIEWS ? "Watch" : "Shares"}</span></div>`;
-const postRow = r => `<button class="rl" onclick="openReel('${r.id}')"><span class="t">${esc(r.title)}${r.trial ? '<span class="tag">Trial</span>' : ""}${r.ad ? `<span class="tag">Ad${r.brand ? ": " + esc(r.brand) : ""}</span>` : ""}
-    <small>${what(r) === "Reel" ? "" : what(r) + ", "}${fmtDate(r.posted, { month: "short", day: "numeric", year: "numeric" })}, ${fmtTime(r.posted)}</small></span>
+// The title may be shortened to fit; the date and tags sit under it, where they wrap instead of being cut.
+const postRow = (r, tags) => `<button class="rl" onclick="openReel('${r.id}')"><span class="t"><span class="tt">${esc(r.title)}</span>
+    <small>${what(r) === "Reel" ? "" : what(r) + ", "}${fmtDate(r.posted, { month: "short", day: "numeric", year: "numeric" })}, ${fmtTime(r.posted)}${tags.filter(Boolean).map(t => ` <span class="tag">${esc(t)}</span>`).join("")}</small></span>
     <span class="n">${fmt(val(r))}</span><span class="n">${HAS_VIEWS ? pct(r.total.engagement) : fmt(r.total.comments)}</span>
     <span class="n hide-sm">${HAS_VIEWS ? (r.total.watch_s != null ? r.total.watch_s + "s" : "n/a") : fmt(r.total.shares)}</span></button>`;
 
@@ -351,14 +358,14 @@ function renderRange() {
   if (kind === "story") {
     $("rlist").classList.remove("glass");
     showFew($("rlist"), list.map(s => `<div class="daycard">
-      <div class="thumb sthumb">${s.thumb ? `<img src="${esc(s.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</div><div>
+      ${picture(s.thumb, "sthumb")}<div>
       <div class="when">${s.type === "VIDEO" ? "Video story" : "Photo story"}, ${fmtDate(s.posted, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} at ${fmtTime(s.posted)}</div>
       <div class="st"><b>${fmt(s.total.views)}</b> ${s.views != null ? "views" : "reached"} &nbsp; <b>${fmt(s.reach)}</b> reached &nbsp; <b>${fmt(s.replies)}</b> replies &nbsp; <b>${fmt(s.exits)}</b> exits</div></div></div>`),
       { empty: `<p class="lede">No stories in this range. Stories are saved from November 11, 2026 on.</p>` });
     return;
   }
   // Compact rows: title, then views, engagement and watch time
-  showFew($("rlist"), list.map(postRow), { head: rowHead(kind === "post" ? "Post" : kind === "reel" ? "Reel" : "Post or reel"), n: 10,
+  showFew($("rlist"), list.map(r => postRow(r, [r.trial && "Trial", r.ad && (r.brand ? "Ad: " + r.brand : "Ad")])), { head: rowHead(kind === "post" ? "Post" : kind === "reel" ? "Reel" : "Post or reel"), n: 10,
     empty: `<p class="lede">No ${NOUN[kind]} in this range.</p>` });
   $("rlist").classList.toggle("glass", list.length > 0);
 }
@@ -379,41 +386,41 @@ $("month").addEventListener("change", rerender);
 fillMonths(); rerender();
 
 // ---------- when to post ----------
-const settled = R.filter(r => ageDays(r) >= 3 && val(r) != null);
+const settled = R.filter(r => !r.ad && ageDays(r) >= 3 && val(r) != null);
 // Pacific time slots: 12–5a, 5–11a, 11a–3p, 3–7p, 7p–12a
 const slots = [["Late night", 0, 5], ["Morning", 5, 11], ["Midday", 11, 15], ["Afternoon", 15, 19], ["Evening", 19, 24]];
 const dows = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const cellsWk = {}; settled.forEach(r => {
   const d = dt(r.posted), di = (d.getDay() + 6) % 7, h = d.getHours();
   const si = slots.findIndex(([, a, b]) => h >= a && h < b); (cellsWk[`${di}-${si}`] ||= []).push(val(r));
 });
 // One or two reels say little about a time slot, so those are faded and don't set the scale.
 const THIN = 3, solid = Object.values(cellsWk).filter(v => v.length >= THIN), anySolid = solid.length > 0;
-const meds = (anySolid ? solid : Object.values(cellsWk)).map(med), hi = Math.max(...meds, 1), lo = Math.min(...meds, 0);
-$("wklede").textContent = `Median ${MAIN_LABEL} by when you posted (Pacific time). Brighter did better; blank means you haven't posted then.` +
+const meds = (anySolid ? solid : Object.values(cellsWk)).map(median), hi = Math.max(...meds, 1), lo = Math.min(...meds, 0);
+$("wklede").textContent = `Typical ${MAIN_LABEL} (median) by when you posted (Pacific time). Brighter did better; blank means you haven't posted then.` +
   (Object.values(cellsWk).some(v => v.length < THIN) && anySolid ? ` Faded times have only one or two reels, so don't rely on them.` : "");
 $("wk").innerHTML = `<div class="wk"><span></span>${dows.map(d => `<span class="h">${d}</span>`).join("")}${slots.map(([name], si) =>
   `<span>${name}</span>` + dows.map((_, di) => {
     const v = cellsWk[`${di}-${si}`]; if (!v) return `<span class="c"></span>`;
-    const m = med(v), t = (m - lo) / ((hi - lo) || 1), n = `${v.length} ${v.length === 1 ? "reel" : "reels"}`;
+    const m = median(v), t = (m - lo) / ((hi - lo) || 1), n = `${v.length} ${v.length === 1 ? "reel" : "reels"}`;
     if (anySolid && v.length < THIN) return `<span class="c thin" title="${n}">${fmt(m)}</span>`;
-    const bg = `color-mix(in srgb, #8FAF78 ${Math.round(10 + t * 90)}%, #1E2923)`;
-    return `<span class="c" style="background:${bg};color:${t > .6 ? "#0E1411" : "var(--mist)"}" title="${n}">${fmt(m)}</span>`;
+    const [bg, ink] = heat(t);
+    return `<span class="c" style="background:${bg};color:${ink}" title="${n}">${fmt(m)}</span>`;
   }).join("")).join("")}</div>`;
 
 // ---------- hashtags ----------
 const agg = {}; settled.forEach(r => r.tags.forEach(t => (agg[t] ||= []).push(val(r))));
 const overall = avg(settled.map(r => val(r)));
-const rows = Object.entries(agg).filter(([, v]) => v.length >= 2).map(([t, v]) => [t, avg(v), v.length]).sort((a, b) => b[1] - a[1]);
-$("tglede").textContent = `Your top 3 hashtags by average ${MAIN_LABEL} per reel (used at least twice). Your all-time average across every reel is ${fmt(overall)}; brighter bars beat it.`;
+const USES = 5;  // fewer reels than this say more about one lucky reel than about the hashtag
+const rows = Object.entries(agg).filter(([, v]) => v.length >= USES).map(([t, v]) => [t, avg(v), v.length]).sort((a, b) => b[1] - a[1]);
+$("tglede").textContent = `Your top 3 hashtags by average ${MAIN_LABEL} per reel, out of those on at least ${USES} reels. Your all-time average is ${fmt(overall)}; brighter bars beat it. Ads are left out.`;
 const peak = Math.max(...rows.map(r => r[1]), 1);
 const tagRow = ([t, a, n]) => `<div class="row"><span class="lbl">#${esc(t)}</span>
   <span class="track"><span class="fill" style="display:block;width:${(a / peak * 100).toFixed(1)}%;${a < overall ? "background:var(--moss)" : ""}"></span></span>
   <span class="pct">${fmt(a)}</span></div>`;
 $("tags").innerHTML = rows.length ? rows.slice(0, 3).map(tagRow).join("") +
   (rows.length > 3 ? `<details class="more"><summary>Show all ${rows.length} hashtags</summary>${rows.slice(3).map(tagRow).join("")}</details>` : "")
-  : `<p class="lede">Use hashtags on a few reels to compare topics.</p>`;
+  : `<p class="lede">Use the same hashtag on at least ${USES} reels to compare topics.</p>`;
 
 // ---------- sponsored posts (internal only; never shown on the media kit) ----------
 (function sponsored() {
@@ -427,11 +434,7 @@ $("tags").innerHTML = rows.length ? rows.slice(0, 3).map(tagRow).join("") +
     <div><div class="v">${fmt(avg(vals))}</div><div class="k">Avg ${MAIN_LABEL} per ad</div></div>
     <div><div class="v">${eng.length ? pct(avg(eng)) : "n/a"}</div><div class="k">Avg engagement on ads</div></div>
     <div><div class="v">${fmt(vals.reduce((s, x) => s + x, 0))}</div><div class="k">Total ${MAIN_LABEL} delivered</div></div>`;
-  $("adlist").innerHTML = `<div class="rl head"><span>Ad</span><span class="n">${HAS_VIEWS ? "Views" : "Likes"}</span><span class="n">${HAS_VIEWS ? "Engagement" : "Comments"}</span><span class="n hide-sm">${HAS_VIEWS ? "Watch" : "Shares"}</span></div>` +
-    A.map(r => `<button class="rl" onclick="openReel('${r.id}')"><span class="t">${esc(r.title)}${r.brand ? `<span class="tag">${esc(r.brand)}</span>` : ""}
-    <small>${fmtDate(r.posted, { month: "short", day: "numeric", year: "numeric" })}, ${fmtTime(r.posted)}</small></span>
-    <span class="n">${fmt(val(r))}</span><span class="n">${HAS_VIEWS ? pct(r.total.engagement) : fmt(r.total.comments)}</span>
-    <span class="n hide-sm">${HAS_VIEWS ? (r.total.watch_s != null ? r.total.watch_s + "s" : "n/a") : fmt(r.total.shares)}</span></button>`).join("");
+  $("adlist").innerHTML = rowHead("Ad") + A.map(r => postRow(r, [r.brand])).join("");
 })();
 }
 </script>
