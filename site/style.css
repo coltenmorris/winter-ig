@@ -259,7 +259,7 @@ table.ms td { font-size: 1.15rem; font-weight: 700; letter-spacing: -.03em; }
 
 @media (max-width: 760px) {
   .wrap { padding: 20px 16px 56px; }
-  nav.top { margin-bottom: 30px; flex-wrap: nowrap; gap: clamp(9px, 3.2vw, 18px); overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-size: clamp(.82rem, 3.7vw, .92rem); }
+  nav.top { margin-bottom: 30px; flex-wrap: nowrap; gap: clamp(5px, 15.5vw - 45px, 18px); overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-size: clamp(.82rem, 3.7vw, .92rem); }
   nav.top::-webkit-scrollbar { display: none; }
   .hero { grid-template-columns: 1fr; }
   .hero .count { order: 0; text-align: left; padding-bottom: 22px; }
