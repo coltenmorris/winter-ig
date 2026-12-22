@@ -13,10 +13,32 @@ from pathlib import Path
 import requests
 
 FLAGS_PATH = Path(__file__).with_name("flags.json")
+DEAL_ADS_PATH = Path(__file__).with_name("deal_ads.json")  # confirmed on the deal pages (deal_ads.py)
 EMPTY = {"ads": {}, "trial": []}
 
 
-def load_flags() -> dict:
+def load_deal_ads() -> dict:
+    try:
+        data = json.loads(DEAL_ADS_PATH.read_text())
+        return {"ads": dict(data["ads"]), "not_ads": list(data["not_ads"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"ads": {}, "not_ads": []}
+
+
+def load_flags(with_deals: bool = True) -> dict:
+    """All tags. What was confirmed on the deal pages wins; pass with_deals=False to get only the
+    hand-made tags, which is what gets saved back."""
+    data = _load_own()
+    if with_deals:
+        deals = load_deal_ads()
+        for i, brand in deals["ads"].items():
+            data["ads"][i] = {**data["ads"].get(i, {}), "brand": brand or data["ads"].get(i, {}).get("brand", "")}
+        for i in deals["not_ads"]:
+            data["ads"].pop(i, None)
+    return data
+
+
+def _load_own() -> dict:
     try:
         data = json.loads(FLAGS_PATH.read_text())
     except (FileNotFoundError, json.JSONDecodeError):

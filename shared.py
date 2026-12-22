@@ -43,7 +43,7 @@ def cfg(key: str, default: str = "") -> str:
 def load():
     # Re-read whenever the database or the tag file changes.
     mt = lambda p: p.stat().st_mtime if p.exists() else 0
-    return _load(mt(db.DB_PATH) + mt(flags_mod.FLAGS_PATH))
+    return _load(mt(db.DB_PATH) + mt(flags_mod.FLAGS_PATH) + mt(flags_mod.DEAL_ADS_PATH))
 
 
 @st.cache_data(ttl=300)
@@ -545,17 +545,22 @@ def reel_dialog(media_id: str):
         st.altair_chart(line, width="stretch")
 
     st.markdown("### Portfolio")
-    is_ad = st.checkbox("This is an ad or sponsored post", value=bool(m["is_ad"]), key=f"ad_{media_id}",
+    deal_ads = flags_mod.load_deal_ads()
+    from_deals = media_id in deal_ads["ads"] or media_id in deal_ads["not_ads"]
+    if from_deals:
+        st.caption("Whether this is an ad was set on the Deals page. Change it there.")
+    is_ad = st.checkbox("This is an ad or sponsored post", value=bool(m["is_ad"]), key=f"ad_{media_id}", disabled=from_deals,
                         help="Ads move out of your organic stats and into the Brand partnerships section of the media kit.")
     brand = st.text_input("Brand (optional)", value=m["brand"] or "", key=f"brand_{media_id}",
-                          placeholder="e.g. Nike", disabled=not is_ad)
+                          placeholder="e.g. Nike", disabled=from_deals or not is_ad)
     is_reel = db.media_kind(m["media_type"], m["product_type"]) == "reel"
     trial = st.checkbox("Posted as a trial reel", value=bool(m["is_trial"]), key=f"trial_{media_id}") if is_reel else False
     changed = (is_ad != bool(m["is_ad"]) or (is_ad and brand.strip() != (m["brand"] or ""))
                or (is_reel and trial != bool(m["is_trial"])))
     if st.button("Save", key=f"save_{media_id}", disabled=not changed, type="primary"):
-        fl = flags_mod.load_flags()
-        flags_mod.set_ad(fl, media_id, is_ad, brand)
+        fl = flags_mod.load_flags(with_deals=False)
+        if not from_deals:
+            flags_mod.set_ad(fl, media_id, is_ad, brand)
         if is_reel:
             flags_mod.set_trial(fl, media_id, trial)
         ok, note = flags_mod.save_flags(fl, f"Update tags for {media_id}")

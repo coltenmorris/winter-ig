@@ -34,20 +34,24 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: python sync.py --stories-only
 
+      - name: Get the ads confirmed on the deal pages
+        run: python deal_ads.py
+
       - name: Rebuild website if anything changed
         env:
           CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
           CREATOR_TAGLINE: ${{ vars.CREATOR_TAGLINE }}
           ACCOUNT_CREATED: ${{ vars.ACCOUNT_CREATED }}
         run: |
-          if git diff --quiet ig_analytics.db; then
-            echo "No live stories, nothing to save."
+          if git diff --quiet ig_analytics.db deal_ads.json; then
+            echo "No live stories and no newly confirmed ads, nothing to save."
           else
+            what="Story stats"; git diff --quiet ig_analytics.db && what="Ads confirmed on the deal pages"
             python build_site.py
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -f ig_analytics.db docs
-            git commit -m "Story stats $(date +"%b %-d, %-I %p") PT"
+            git add -f ig_analytics.db deal_ads.json docs
+            git commit -m "$what $(date +"%b %-d, %-I %p") PT"
             git pull --rebase -q || true
             git push
           fi

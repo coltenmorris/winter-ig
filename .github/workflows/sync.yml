@@ -56,6 +56,10 @@ jobs:
           GH_PAT: ${{ secrets.GH_PAT }}
         run: python sync.py
 
+      - name: Get the ads confirmed on the deal pages
+        if: steps.when.outputs.run == 'true'
+        run: python deal_ads.py
+
       - name: Build website
         if: steps.when.outputs.run == 'true'
         env:
@@ -69,7 +73,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f ig_analytics.db docs
+          git add -f ig_analytics.db deal_ads.json docs
           git diff --cached --quiet || git commit -m "Instagram stats $(date +"%b %-d, %-I %p") PT"
           git pull --rebase -q || true
           git push

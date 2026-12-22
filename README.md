@@ -104,3 +104,7 @@ Trends build from daily snapshots, so schedule `sync.py` once a day.
 - **Delays:** Instagram's stats can lag up to 48 hours.
 - **Photos:** only videos are tracked. Use `python sync.py --include-photos` to add photos.
 - Data lives in `ig_analytics.db` (SQLite) on your computer only.
+
+## Ads confirmed on the deal pages
+
+`deal_ads.py` copies the reels confirmed as ads on the Deals page into `deal_ads.json` (checked hourly and at each sync). These win over the tags in `flags.json`.
