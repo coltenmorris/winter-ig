@@ -22,20 +22,26 @@ const fmtTime = s => dt(s).toLocaleTimeString("en-US", { hour: "numeric", minute
 const HAS_VIEWS = D.reels.some(r => r.total && r.total.views != null);
 const MAIN = HAS_VIEWS ? "views" : "likes";
 const MAIN_LABEL = HAS_VIEWS ? "views" : "likes";
-// Reels behind the headline averages, identical on both pages: organic reels (no posts, no tagged ads)
-// posted in the last 90 days, skipping ones under 3 days old that are still collecting views.
-// Falls back to all organic reels when fewer than 3 qualify.
-function headlinePool() {
-  const age = ageDays;
-  const organic = D.reels.filter(r => r.kind !== "post" && !r.ad);
-  const recent = organic.filter(r => age(r) <= 90 && age(r) >= 3);
-  return recent.length >= 3 ? { reels: recent, label: "last 90 days" } : { reels: organic, label: "all time" };
+// Reels that count in the averages: no photos, no tagged ads, and no trial reels, which Instagram only shows
+// to people who don't follow the account.
+const counts = r => r.kind !== "post" && !r.ad && !r.trial;
+// The reels behind the averages for a time range ("30", "90" or "all"), without those under 3 days old, which are
+// still collecting views. With fewer than 3 reels in a range, the next longer one is used and the label says so.
+function averagePool(w) {
+  const all = D.reels.filter(counts), done = all.filter(r => ageDays(r) >= 3);
+  for (const days of [30, 90].filter(n => n >= +w)) {
+    const reels = done.filter(r => ageDays(r) <= days);
+    if (reels.length >= 3) return { reels, label: `last ${days} days`, days };
+  }
+  return { reels: done.length ? done : all, label: "all time", days: null };
 }
+const headlinePool = () => averagePool("90");  // the averages both pages open with
+const AVERAGES_NOTE = D.reels.some(r => r.trial) ? '<p class="note">Averages leave out ads and trial reels.</p>' : "";
 // ---------- change vs the previous period ("▲ 12%") ----------
 // Reels from the window just before the current one: for "last 30 days", reels 31-60 days old.
 function prevPool(w) {
   const n = +w; if (!n) return [];
-  return D.reels.filter(r => r.kind !== "post" && !r.ad && ageDays(r) > n && ageDays(r) <= 2 * n);
+  return D.reels.filter(r => counts(r) && ageDays(r) > n && ageDays(r) <= 2 * n);
 }
 // pts: show the difference in percentage points (for rates like engagement) instead of a % change.
 function chg(cur, prev, what, { pts = false } = {}) {

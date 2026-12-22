@@ -115,6 +115,7 @@ $("kpis").innerHTML = `<div><div class="v">${fmt(fol)}</div>${f30 ? chg(fol, f30
   <div><div class="v">${fmt(avg(mains))}</div>${HP.label === "last 90 days" ? viewsChg(HP.reels, PP, 90) : ""}<div class="k">Avg ${MAIN_LABEL} per reel, ${HP.label}</div></div>
   <div><div class="v">${engs.length ? pct(avg(engs)) : fmt(avg(R.map(r => r.total.comments).filter(v => v != null)))}</div>${engs.length ? chg(avg(engs), pavg("engagement"), pvs, { pts: true }) : ""}<div class="k">${engs.length ? "Avg engagement" : "Avg comments"}, ${HP.label}</div></div>
   <div><div class="v">${watch.length ? avg(watch).toFixed(1) + "s" : R.length}</div>${watch.length ? chg(avg(watch), pavg("watch_s"), pvs) : ""}<div class="k">${watch.length ? "Avg watch time, " + HP.label : "Reels tracked"}</div></div>`;
+$("kpis").insertAdjacentHTML("afterend", AVERAGES_NOTE);
 
 // ---------- stories ----------
 (function stories() {

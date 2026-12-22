@@ -45,7 +45,6 @@ if (!window.__EMPTY) {
 mark("kit");
 const P = D.profile, R = D.reels.filter(r => r.kind !== "post" && !r.ad);
 const followers = D.followers.length ? D.followers[D.followers.length - 1].n : null;
-const HP = headlinePool();
 const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 const contact = D.contact ? `<a class="btn" href="mailto:${esc(D.contact)}?subject=${encodeURIComponent("Partnership with @" + P.username)}">Contact for partnerships</a>` : "";
 const avatar = P.pic ? `<img class="avatar" src="${esc(P.pic)}" alt="" referrerpolicy="no-referrer">` : `<div class="avatar">${esc((P.name || P.username || "?")[0])}</div>`;
@@ -67,26 +66,23 @@ let html = `
 <div class="script">media kit</div>
 <div class="seg winseg" role="group" aria-label="Time range" id="winseg">
   <button data-w="30" aria-pressed="false">Last 30 days</button><button data-w="90" aria-pressed="true">Last 90 days</button><button data-w="all" aria-pressed="false">All time</button></div>
-<section class="board glass six" id="board"></section>`;
+<section class="board glass six" id="board"></section>${AVERAGES_NOTE}`;
 // Every number but the top reel follows the time-range switch (90 days by default)
 function windowStats(w) {
-  const done = R.filter(r => ageDays(r) >= 3);           // reels still collecting views are left out
-  const pool = w === "90" ? HP.reels : w === "30" ? done.filter(r => ageDays(r) <= 30) : (done.length ? done : R);
-  const label = w === "90" ? HP.label : w === "30" ? "last 30 days" : "all time";
-  const views = { 30: D.views_30d, 90: D.views_90d, all: D.views_all }[w];
-  return { pool, label, views };
+  const { reels: pool, label, days } = averagePool(w);
+  return { pool, label, days, views: { 30: D.views_30d, 90: D.views_90d, all: D.views_all }[w] };
 }
 function renderBoard(w) {
-  const { pool, label, views } = windowStats(w);
+  const { pool, label, days, views } = windowStats(w);
   const ms = pool.map(r => val(r)).filter(v => v != null), es = pool.map(r => r.total && r.total.engagement).filter(v => v != null);
   const viewsLabel = w === "all" ? "Views, all time" : `Views in the last ${w} days`;
   // change vs the window before (only with at least 3 reels to compare)
-  const pp = prevPool(w), enough = pp.length >= 3, vs = `vs the ${w} days before (${pp.length} reels)`;
+  const pp = prevPool(days), enough = pp.length >= 3, vs = `vs the ${days} days before (${pp.length} reels)`;
   const pe = enough ? avg(pp.map(r => r.total && r.total.engagement).filter(v => v != null)) : null;
   const sv = pool.map(r => val(r, "saved")).filter(v => v != null);
   document.getElementById("board").innerHTML = `
   <div><div class="v">${ms.length ? fmt(median(ms)) : "n/a"}</div><div class="k">Typical ${MAIN_LABEL} per reel (median), ${label}</div></div>
-  <div><div class="v">${ms.length ? fmt(avg(ms)) : "n/a"}</div>${w !== "all" ? viewsChg(pool, pp, w) : ""}<div class="k">Average ${MAIN_LABEL} per reel, ${label}</div></div>
+  <div><div class="v">${ms.length ? fmt(avg(ms)) : "n/a"}</div>${days ? viewsChg(pool, pp, days) : ""}<div class="k">Average ${MAIN_LABEL} per reel, ${label}</div></div>
   ${HAS_VIEWS ? `<div><div class="v">${es.length ? pct(avg(es)) : "n/a"}</div>${es.length ? chg(avg(es), pe, vs, { pts: true }) : ""}<div class="k">Engagement rate, ${label}</div></div>`
               : `<div><div class="v">${pool.length}</div><div class="k">Reels published, ${label}</div></div>`}
   <div><div class="v">${sv.length ? fmt(median(sv)) : "n/a"}</div><div class="k">Typical saves per reel (median), ${label}</div></div>

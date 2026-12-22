@@ -37,15 +37,20 @@ The Clock then shows a run that is "Waiting" most of the time. That is normal, a
 - **First 24 hours, first week:** taken from counts around those moments. ≈ means there was none within an hour
   (or 7 hours, for the week), so the value is worked out from the counts just before and after.
 - **Last 30 and 90 days:** full days in Pacific time, up to and including yesterday.
-- **Averages** leave ads out, and reels less than 3 days old, which are still collecting views.
-- Instagram can keep adjusting its counts for up to 48 hours. It doesn't say which reels are trial reels.
+- **Averages** on the media kit, and the same ones at the top of Analytics, leave out ads, trial reels, and reels
+  less than 3 days old, which are still collecting views. With fewer than 3 reels in a range, the next longer range
+  is used and the label says so.
+- **Trial reels:** Instagram doesn't say which reels are trial reels. It does say which ones never went to the feed,
+  so those count as trial reels. That answer can stay the same after a trial reel is shared with everyone. If so,
+  add the reel's link to `on_profile` in `flags.json`, and it counts from the next update.
+- Instagram can keep adjusting its counts for up to 48 hours.
 
 ## What you can edit
 
 | File | What it holds |
 |---|---|
 | `partners.json` | The media kit's brand names, brand results and "Work with me". |
-| `flags.json` | Reels tagged as ads by hand. |
+| `flags.json` | Reels tagged as ads by hand, and links of the trial reels that were shared with everyone (`on_profile`). |
 | `deal_ads.json` | Reels confirmed as ads on the deal pages. Copied from there by itself; these win over `flags.json`. |
 
 ## Settings

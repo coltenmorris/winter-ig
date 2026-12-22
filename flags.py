@@ -7,6 +7,7 @@ survives redeploys and shows up on the GitHub Pages site after its next rebuild.
 import base64
 import json
 import os
+import re
 from datetime import date
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import requests
 
 FLAGS_PATH = Path(__file__).with_name("flags.json")
 DEAL_ADS_PATH = Path(__file__).with_name("deal_ads.json")  # confirmed on the deal pages (deal_ads.py)
-EMPTY = {"ads": {}, "trial": []}
+EMPTY = {"ads": {}, "trial": [], "on_profile": []}
 
 
 def load_deal_ads() -> dict:
@@ -45,6 +46,7 @@ def _load_own() -> dict:
         return json.loads(json.dumps(EMPTY))
     data.setdefault("ads", {})
     data.setdefault("trial", [])
+    data.setdefault("on_profile", [])
     return data
 
 
@@ -98,6 +100,21 @@ def set_trial(flags: dict, media_id: str, is_trial: bool) -> dict:
     (ids.add if is_trial else ids.discard)(media_id)
     flags["trial"] = sorted(ids)
     return flags
+
+
+def link_code(link: str) -> str:
+    """The part of an Instagram link that names the post: "DRx1" in instagram.com/reel/DRx1/?igsh=..."""
+    found = re.search(r"/(?:reels?|p)/([\w-]+)", link or "")
+    return found[1] if found else ""
+
+
+def is_trial(flags: dict, media_id: str, link: str, kind: str, shared_to_feed, saved=False) -> bool:
+    """Whether a reel is only shown to people who don't follow the account. Instagram has no mark for that. It says
+    whether a reel went to the feed, and trial reels never did. Nor did those shared with everyone later, so
+    the links of these are listed by hand under "on_profile"."""
+    if saved or media_id in flags["trial"]:
+        return True
+    return kind == "reel" and shared_to_feed == 0 and link_code(link) not in map(link_code, flags["on_profile"])
 
 
 def ensure_tags(df, id_col: str | None = None):

@@ -49,6 +49,38 @@ def test_the_period_before_leaves_ads_out_like_the_current_one(window, ages):
     assert js(f'prevPool("{window}").map(r => r.total.views)', reels=reels) == [10]
 
 
+def pools(reels):
+    return js("""["30", "90", "all"].map(w => { const p = averagePool(w); return [p.label, p.days, p.reels.map(r => r.total.views)]; })""", reels=reels)
+
+
+def test_trial_reels_and_ads_stay_out_of_every_average():
+    reels = [reel(5, 1), reel(10, 2), reel(20, 3), reel(40, 4), reel(100, 5),
+             reel(6, 900, trial=True), reel(50, 900, trial=True), reel(110, 900, trial=True), reel(7, 800, ad=True)]
+    assert pools(reels) == [["last 30 days", 30, [1, 2, 3]], ["last 90 days", 90, [1, 2, 3, 4]], ["all time", None, [1, 2, 3, 4, 5]]]
+    assert js("prevPool(90).map(r => r.total.views)", reels=reels) == [5]
+
+
+def test_a_range_with_fewer_than_three_reels_uses_the_next_longer_one_and_says_so():
+    assert pools([reel(5, 1), reel(10, 2), reel(40, 3), reel(200, 4)]) == [
+        ["last 90 days", 90, [1, 2, 3]], ["last 90 days", 90, [1, 2, 3]], ["all time", None, [1, 2, 3, 4]]]
+    assert [label for label, *_ in pools([reel(5, 1), reel(10, 2), reel(200, 4)])] == ["all time"] * 3
+
+
+def test_reels_still_collecting_views_wait_three_days():
+    assert pools([reel(1, 9), reel(5, 1), reel(10, 2), reel(20, 3)])[2] == ["all time", None, [1, 2, 3]]
+    assert pools([reel(1, 9)])[2] == ["all time", None, [9]]  # better than nothing on a new account
+
+
+def test_the_pages_say_when_trial_reels_are_left_out():
+    assert "trial reels" in js("AVERAGES_NOTE", reels=[reel(5, 1), reel(6, 2, trial=True)])
+    assert js("AVERAGES_NOTE", reels=[reel(5, 1), reel(6, 2)]) == ""
+
+
+def test_analytics_uses_the_same_reels_as_the_media_kit():
+    reels = [reel(5, 1), reel(10, 2), reel(20, 3), reel(6, 900, trial=True)]
+    assert js("headlinePool().reels.map(r => r.total.views)", reels=reels) == [1, 2, 3]
+
+
 def test_text_on_every_shade_of_the_time_grid_can_be_read():
     def light(c):
         v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]

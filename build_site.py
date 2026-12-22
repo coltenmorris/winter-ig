@@ -103,15 +103,16 @@ def build():
         aged = [((datetime.fromisoformat(s["captured_date"]).date() - posted.date()).days, s) for s in snaps]
         marks = {k: at_mark(db.timed(conn, m["id"]), hours) for k, hours in db.MARKS.items()}
 
-        caption = m["caption"] or ""
+        caption, kind = m["caption"] or "", db.media_kind(m["media_type"], m["product_type"])
         reels.append({
             "id": m["id"], "caption": caption,
             "title": " ".join(w for w in caption.split("\n")[0].split() if not w.startswith("#"))[:70] or "Untitled",
             "tags": sorted({w[1:].lower().strip(".,!?") for w in caption.split() if w.startswith("#") and len(w) > 1}),
             "posted": posted.strftime("%Y-%m-%dT%H:%M"), "ts": int(posted.timestamp() * 1000), "date": posted.strftime("%Y-%m-%d"),
-            "thumb": m["thumbnail_url"], "link": m["permalink"], "trial": bool(m["is_trial"]) or m["id"] in fl["trial"],
+            "thumb": m["thumbnail_url"], "link": m["permalink"],
+            "trial": flags_mod.is_trial(fl, m["id"], m["permalink"], kind, m["shared_to_feed"], bool(m["is_trial"])),
             "ad": m["id"] in fl["ads"], "brand": fl["ads"].get(m["id"], {}).get("brand", ""),
-            "kind": db.media_kind(m["media_type"], m["product_type"]), "media_type": m["media_type"],
+            "kind": kind, "media_type": m["media_type"],
             **marks, "total": stats(snaps[-1]),
             "series": [[age, s["views"] if s["views"] is not None else s["likes"]] for age, s in aged],
         })

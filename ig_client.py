@@ -36,8 +36,9 @@ REELS_ONLY_METRICS = [
 
 MEDIA_FIELDS = [
     "id", "caption", "media_type", "media_product_type", "timestamp",
-    "permalink", "thumbnail_url", "media_url", "like_count", "comments_count",
+    "permalink", "thumbnail_url", "media_url", "like_count", "comments_count", "is_shared_to_feed",
 ]
+NOT_EVERY_KEY = ("is_shared_to_feed", "media_product_type", "media_url")  # some kinds of access token refuse these
 
 
 class InstagramError(Exception):
@@ -216,17 +217,17 @@ class InstagramClient:
         self.connect()
         fields = list(MEDIA_FIELDS)
         items: list[dict] = []
-        try:
-            page = self._get(f"{self.uid}/media", {"fields": ",".join(fields), "limit": 50})
-        except InstagramError as e:
-            # Some fields are only available on certain login types; retry without them.
-            if "media_product_type" in str(e) or "nonexisting field" in str(e).lower():
-                for f in ("media_product_type", "media_url"):
-                    if f in fields:
-                        fields.remove(f)
+        while True:
+            try:
                 page = self._get(f"{self.uid}/media", {"fields": ",".join(fields), "limit": 50})
-            else:
-                raise
+                break
+            except InstagramError as e:
+                # Ask again without the details this kind of token refuses: the ones named, else all of them.
+                extra = [f for f in NOT_EVERY_KEY if f in fields]
+                refused = [f for f in extra if f in str(e)] or (extra if "nonexisting field" in str(e).lower() else [])
+                if not refused:
+                    raise
+                fields = [f for f in fields if f not in refused]
         while True:
             items.extend(page.get("data", []))
             if limit and len(items) >= limit:

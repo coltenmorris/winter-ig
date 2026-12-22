@@ -70,6 +70,8 @@ def connect() -> sqlite3.Connection:
             conn.execute(f"ALTER TABLE account_daily ADD COLUMN {c} INTEGER")
     if "gone_on" not in {r[1] for r in conn.execute("PRAGMA table_info(media)")}:
         conn.execute("ALTER TABLE media ADD COLUMN gone_on TEXT")  # the day a post was first missing from Instagram
+    if "shared_to_feed" not in {r[1] for r in conn.execute("PRAGMA table_info(media)")}:
+        conn.execute("ALTER TABLE media ADD COLUMN shared_to_feed INTEGER")  # what Instagram says: 1, 0 or nothing
     return conn
 
 
@@ -86,14 +88,16 @@ def set_setting(conn, key, value):
 def upsert_media(conn, m: dict):
     # Keep the user's manual trial-reel flag when updating.
     conn.execute(
-        """INSERT INTO media(id, caption, media_type, product_type, posted_at, permalink, thumbnail_url)
-           VALUES (?,?,?,?,?,?,?)
+        """INSERT INTO media(id, caption, media_type, product_type, posted_at, permalink, thumbnail_url, shared_to_feed)
+           VALUES (?,?,?,?,?,?,?,?)
            ON CONFLICT(id) DO UPDATE SET caption=excluded.caption, media_type=excluded.media_type,
              product_type=excluded.product_type, permalink=excluded.permalink,
-             thumbnail_url=excluded.thumbnail_url""",
+             thumbnail_url=excluded.thumbnail_url,
+             shared_to_feed=COALESCE(excluded.shared_to_feed, media.shared_to_feed)""",
         (m["id"], m.get("caption"), m.get("media_type"), m.get("media_product_type"),
          m.get("timestamp"), m.get("permalink"),
-         m.get("thumbnail_url") or (m.get("media_url") if m.get("media_type") != "VIDEO" else None)),
+         m.get("thumbnail_url") or (m.get("media_url") if m.get("media_type") != "VIDEO" else None),
+         m.get("is_shared_to_feed")),
     )
 
 
