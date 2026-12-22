@@ -1,10 +1,11 @@
 {
-  "_note": "Media kit sections you write yourself. brands: names in Brand partnerships. results: Instagram ids of the sponsored reels in Brand results, in order (their numbers update on their own). services and service_note: Work with me.",
+  "_note": "Media kit sections you write yourself. brands: names in Brand partnerships, largest social following first. results: Instagram ids of the sponsored reels in Brand results, in order (their numbers update on their own). services and service_note: Work with me.",
   "brands": [
-    "Dr. Althea",
     "Skintific",
-    "Knock",
-    "Starface"
+    "Starface",
+    "MizuMi",
+    "Dr. Althea",
+    "AXIS-Y"
   ],
   "services": [
     {
