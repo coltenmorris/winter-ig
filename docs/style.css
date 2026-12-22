@@ -347,8 +347,9 @@ h2[id] { scroll-margin-top: 24px; }
 .wheel-list a[aria-current="true"] { color: var(--mist); font-weight: 700; }
 .wheel-list a:focus-visible { outline: 2px solid var(--lamp); outline-offset: -3px; }
 @media (min-width: 1000px) {
-  .has-wheel { padding-left: 244px; }
-  .wheel { left: max(12px, calc((100vw - 1364px) / 2)); top: 50%; transform: translateY(-50%); }
+  /* the page stays centered when there is room, and moves over only as far as the wheel needs */
+  .has-wheel { padding-left: clamp(0px, calc(1560px - 100vw), 220px); }
+  .wheel { left: 0; top: 50%; transform: translateY(-50%); }
   .wheel-btn { display: none; }
 }
 @media (max-width: 999px) {
