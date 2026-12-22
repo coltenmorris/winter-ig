@@ -143,20 +143,6 @@ function openReel(id) {
   dlg.showModal();
 }
 
-// Bottom switch: moving thermal background (default) or a plain static color. Remembered per browser.
-document.addEventListener("DOMContentLoaded", () => {
-  const wrap = document.querySelector(".wrap"); if (!wrap) return;
-  const lab = document.createElement("label"); lab.className = "bgswitch";
-  lab.innerHTML = `<input type="checkbox" role="switch"> Moving background`;
-  const box = lab.querySelector("input");
-  box.checked = !document.documentElement.classList.contains("bg-static");
-  box.addEventListener("change", () => {
-    document.documentElement.classList.toggle("bg-static", !box.checked);
-    try { localStorage.setItem("bg", box.checked ? "moving" : "static"); } catch (e) {}
-  });
-  wrap.appendChild(lab);
-});
-
 // Left-edge section rail (analytics page): built from the page's section headings.
 function sectionRail() {
   const hs = [...document.querySelectorAll(".wrap h2")];

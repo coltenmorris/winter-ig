@@ -313,13 +313,6 @@ table.ms td { font-size: 1.15rem; font-weight: 700; letter-spacing: -.03em; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 
-/* background switch at the bottom of each page */
-.bgswitch { display: flex; align-items: center; gap: 12px; margin-top: 28px; color: var(--stone); font-size: .9rem; cursor: pointer; width: fit-content; }
-.bgswitch input { appearance: none; width: 38px; height: 22px; border-radius: 11px; background: var(--ivy); position: relative; cursor: pointer; margin: 0; transition: background .2s; }
-.bgswitch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--mist); transition: transform .2s; }
-.bgswitch input:checked { background: var(--moss); }
-.bgswitch input:checked::after { transform: translateX(16px); }
-
 /* stories */
 #stkpis { margin-top: 18px; }
 .sday { margin-top: 26px; }
@@ -381,6 +374,5 @@ h2[id] { scroll-margin-top: 24px; }
   nav.top { margin-top: -9px; padding-bottom: 5px; }
   nav.top a:not([hidden]) { display: inline-flex; align-items: center; min-height: 40px; }
   details.how summary, details.more summary { padding: 9px 0; }
-  .bgswitch { min-height: 40px; }
   #jump a { display: inline-flex; align-items: center; min-height: 40px; }
 }

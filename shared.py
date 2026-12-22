@@ -128,18 +128,11 @@ THERMAL_CSS = (Path(__file__).parent / "thermal.css").read_text()
 
 
 def thermal_background():
-    """Moving thermal gradient behind every page, or a plain color when switched off at the bottom."""
-    moving = st.session_state.get("bg_moving", True)
+    """Moving thermal gradient behind every page."""
     st.markdown(f"<style>{THERMAL_CSS}"
-                + ("" if moving else ".thermal { display: none; }")
-                + '[data-testid="stMain"], [data-testid="stHeader"] { position: relative; z-index: 1; }</style>'
-                + '<div class="thermal" aria-hidden="true"><i></i><i></i><i></i></div>',
+                '[data-testid="stMain"], [data-testid="stHeader"] { position: relative; z-index: 1; }</style>'
+                '<div class="thermal" aria-hidden="true"><i></i><i></i><i></i></div>',
                 unsafe_allow_html=True)
-
-
-def background_switch():
-    st.toggle("Moving background", value=True, key="bg_moving",
-              help="Turn off for a plain static background color.")
 
 
 def inject_css():

@@ -32,5 +32,3 @@
   100% { transform: translate3d(7%, -8%, 0) rotate(10deg) scale(1.14); }
 }
 @media (prefers-reduced-motion: reduce) { .thermal i { animation: none !important; } }
-/* static-color option */
-.bg-static .thermal { display: none; }
