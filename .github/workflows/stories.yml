@@ -2,9 +2,11 @@ name: Hourly story sync
 
 # Instagram only keeps story stats for 24 hours after a story is posted, so this checks every hour
 # for live stories and saves their latest numbers. When no story is up, nothing is committed.
+# GitHub skips most scheduled runs, so there are four start times an hour; a run stops early when
+# the numbers were saved less than 40 minutes ago.
 on:
   schedule:
-    - cron: "34 * * * *"
+    - cron: "9,24,39,54 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -21,6 +23,16 @@ jobs:
       TZ: America/Los_Angeles
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 30   # enough history to see when stories were last saved
+
+      - name: Were story stats saved in the last 40 minutes?
+        id: recent
+        run: |
+          last=$(git log -1 --format=%ct --grep='^Story stats' || true)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ $(( $(date +%s) - ${last:-0} )) -lt 2400 ]; then
+            echo "Saved recently; not asking Instagram again."; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-python@v7
         with:
@@ -30,6 +42,7 @@ jobs:
         run: pip install requests pandas python-dotenv
 
       - name: Save live story stats
+        if: steps.recent.outputs.skip != 'true'
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: python sync.py --stories-only

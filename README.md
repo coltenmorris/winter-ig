@@ -107,4 +107,4 @@ Trends build from daily snapshots, so schedule `sync.py` once a day.
 
 ## Ads confirmed on the deal pages
 
-`deal_ads.py` copies the reels confirmed as ads on the Deals page into `deal_ads.json` (checked hourly and at each sync). These win over the tags in `flags.json`.
+`deal_ads.py` copies the reels confirmed as ads on the Deals page into `deal_ads.json` (checked every hour or so and at each sync). These win over the tags in `flags.json`.
