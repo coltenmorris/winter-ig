@@ -23,12 +23,12 @@
   background: radial-gradient(120% 90% at 50% 40%, transparent 45%, rgba(10,15,12,.65) 100%); }
 @keyframes thermA {
   0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
-  50%  { transform: translate3d(8%, -6%, 0) rotate(14deg) scale(1.12); }
-  100% { transform: translate3d(-7%, 7%, 0) rotate(-11deg) scale(1.04); }
+  50%  { transform: translate3d(9.2%, -6.9%, 0) rotate(16.1deg) scale(1.14); }
+  100% { transform: translate3d(-8.05%, 8.05%, 0) rotate(-12.65deg) scale(1.05); }
 }
 @keyframes thermB {
-  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.05); }
-  50%  { transform: translate3d(-9%, 5%, 0) rotate(-18deg) scale(1); }
-  100% { transform: translate3d(7%, -8%, 0) rotate(10deg) scale(1.14); }
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1.06); }
+  50%  { transform: translate3d(-10.35%, 5.75%, 0) rotate(-20.7deg) scale(1); }
+  100% { transform: translate3d(8.05%, -9.2%, 0) rotate(11.5deg) scale(1.16); }
 }
 @media (prefers-reduced-motion: reduce) { .thermal i { animation: none !important; } }
