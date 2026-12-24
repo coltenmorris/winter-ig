@@ -3,7 +3,7 @@
 Works with both kinds of token Meta hands out:
 - Instagram Login tokens (start with "IG") -> graph.instagram.com, account "me"
 - Facebook / Unified login tokens (usually "EAA...") -> graph.facebook.com, using the
-  Instagram account ID found through your Pages or business portfolio
+  Instagram account ID from the last sync, or else found through the token, your Pages or business portfolio
 """
 import os
 from datetime import date, datetime, timedelta
@@ -50,13 +50,14 @@ def midnight(day: date) -> int:
 
 
 class InstagramClient:
-    def __init__(self, token: str, version: str = API_VERSION):
+    def __init__(self, token: str, version: str = API_VERSION, account: str | None = None):
         if not token:
             raise InstagramError("No access token set. Add IG_ACCESS_TOKEN to your .env file.")
         self.token = token
         self.version = version
         self.host = None   # set by connect()
         self.uid = "me"    # Instagram account ID ("me" on graph.instagram.com)
+        self.known = account  # the ID found last time
         self.insight_errors: list[str] = []
 
     def _get(self, path: str, params: dict | None = None, versioned: bool = True, host: str | None = None) -> dict:
@@ -96,6 +97,12 @@ class InstagramClient:
 
     def _find_fb_ig_account(self) -> str:
         tried = []
+        # The account read last time: a Unified login token may open it without being able to look it up
+        if self.known:
+            try:
+                return self._get(self.known, {"fields": "id,username"}, host=FB_HOST)["id"]
+            except InstagramError as e:
+                tried.append(f"known account: {e}")
         # 0) Page access token (never expires): the Page itself points to its Instagram account
         try:
             pg = self._get("me", {"fields": "instagram_business_account"}, host=FB_HOST)
@@ -110,6 +117,13 @@ class InstagramClient:
                 return me["id"]
         except InstagramError as e:
             tried.append(f"account: {e}")
+        # Unified login token: "me" is a technical user, and the accounts shared with it are listed here
+        try:
+            shared = self._get("me/assigned_instagram_accounts", host=FB_HOST).get("data", [])
+            if shared:
+                return shared[0]["id"]
+        except InstagramError as e:
+            tried.append(f"shared accounts: {e}")
         # 2) Instagram account linked to one of your Facebook Pages (needs pages_show_list)
         try:
             pages = self._get("me/accounts", {"fields": "instagram_business_account{id,username}"}, host=FB_HOST)
@@ -141,7 +155,7 @@ class InstagramClient:
             granted = sorted(p["permission"] for p in perms if p.get("status") == "granted")
         except InstagramError:
             return ""
-        needed = ["instagram_basic", "instagram_manage_insights", "pages_show_list", "business_management"]
+        needed = ["instagram_basic", "instagram_manage_insights"]
         missing = [p for p in needed if p not in granted]
         out = f"Granted permissions: {', '.join(granted) or 'none'}."
         if missing:

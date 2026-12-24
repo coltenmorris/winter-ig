@@ -1,0 +1,51 @@
+"""Which Instagram account a key belongs to. Meta hands out several kinds, and they cannot all look it up the same way."""
+import db
+import sync
+from ig_client import FB_HOST, InstagramClient, InstagramError
+
+ACCOUNT, USER = "17840000000000001", "900100200300"
+
+
+def meta(monkeypatch, *answers):
+    """A stand-in for Meta that only answers these paths, and notes what was asked."""
+    asked, answers = [], dict(answers)
+
+    def get(self, path, params=None, versioned=True, host=None):
+        asked.append(path)
+        if path in answers and all(f in answers[path] or f == "id" for f in (params or {}).get("fields", "id").split(",")):
+            return answers[path]
+        raise InstagramError("(#100) Tried accessing nonexisting field, or the key may not open this")
+    monkeypatch.setattr(InstagramClient, "_get", get)
+    return asked
+
+
+def test_a_unified_login_key_finds_the_account_shared_with_it(monkeypatch):
+    """For such a key "me" is a technical user without a name, Page or business portfolio to look in."""
+    meta(monkeypatch, ("me", {"id": USER}), ("me/accounts", {"data": []}), ("me/assigned_instagram_accounts", {"data": [{"id": ACCOUNT}]}))
+    client = InstagramClient("EAAtest")
+    assert client.connect() == FB_HOST and client.uid == ACCOUNT
+
+
+def test_a_key_that_cannot_look_the_account_up_opens_the_one_known_from_before(monkeypatch):
+    meta(monkeypatch, ("me", {"id": USER}), (ACCOUNT, {"id": ACCOUNT, "username": "someone"}))
+    client = InstagramClient("EAAtest", account=ACCOUNT)
+    assert client.connect() == FB_HOST and client.uid == ACCOUNT
+
+
+def test_a_key_for_another_account_is_not_held_to_the_old_one(monkeypatch):
+    meta(monkeypatch, ("me", {"id": USER}), ("me/assigned_instagram_accounts", {"data": [{"id": "17840000000000002"}]}))
+    client = InstagramClient("EAAtest", account=ACCOUNT)
+    client.connect()
+    assert client.uid == "17840000000000002"
+
+
+def test_the_sync_remembers_the_account_for_the_next_key(conn, instagram, monkeypatch):
+    given = []
+    monkeypatch.setattr(sync, "InstagramClient", lambda token, account=None: given.append(account) or instagram)
+    quiet = lambda *_: None  # noqa: E731
+    instagram.uid = ACCOUNT
+    sync.run_sync(log=quiet)
+    sync.sync_stories(conn, log=quiet)
+    instagram.uid = "me"  # an Instagram Login key does not say which account it is
+    sync.run_sync(log=quiet)
+    assert given == [None, ACCOUNT, ACCOUNT] and db.get_setting(conn, "account_id") == ACCOUNT

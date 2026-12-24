@@ -56,13 +56,25 @@ In **Settings > Secrets and variables > Actions**:
 | Name | Kind | What it is |
 |---|---|---|
 | `IG_ACCESS_TOKEN` | secret | The Instagram access token. It only needs to read the account and its insights. |
-| `GH_PAT` | secret, optional | A fine-grained GitHub token for this repository only, with **Secrets: read and write**. Lets the sync save a renewed Instagram token. |
+| `GH_PAT` | secret, optional | A fine-grained GitHub token for this repository only, with **Secrets: read and write**. Lets the sync save a renewed Instagram token. Not needed for a token that never ends. |
 | `CONTACT_EMAIL` | variable | Shows the "Contact for partnerships" button. |
 | `CREATOR_TAGLINE` | variable, optional | Replaces the Instagram bio on the media kit. |
 | `ACCOUNT_CREATED` | variable, optional | The day the account was made, like `June 15th, 2026`. |
 
-Instagram tokens last about 60 days. One made with **Instagram Login** (it starts with `IG`) is renewed every
-week, as long as `GH_PAT` is set. Any other kind has to be replaced by hand before it ends, or the numbers stop.
+### The Instagram token
+
+Newer Meta apps make it under **Unified login**, where it can be set to never end:
+
+1. [developers.facebook.com/apps](https://developers.facebook.com/apps) > the app > **Use cases** > **Customize** >
+   **API setup with Unified login** > **Create new configuration**.
+2. Access token: **System-user access token**. Expiration: **Never**. Asset: the Instagram account. Permissions: only
+   `instagram_basic` and `instagram_manage_insights`. Meta leaves the second one out unless you add it, and without it
+   there are no views.
+3. Under **Generate access tokens**, press **Generate token** next to the account. The token starts with `EAA` and is
+   shown only once. Save it as `IG_ACCESS_TOKEN`.
+
+A token made with **Instagram Login** (it starts with `IG`) lasts 60 days and is renewed every week, as long as `GH_PAT`
+is set. Any other token has to be replaced by hand before it ends, or the numbers stop.
 
 ## On your own computer
 
