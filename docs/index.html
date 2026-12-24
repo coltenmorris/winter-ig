@@ -16,8 +16,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="winter scopex, media kit, @winterscopex on Instagram">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=202612241745">
-<link rel="stylesheet" href="thermal.css?v=202612241745">
+<link rel="stylesheet" href="style.css?v=202612242304">
+<link rel="stylesheet" href="thermal.css?v=202612242304">
 </head>
 <body>
 <div class="thermal" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -25,7 +25,7 @@
   <nav class="top" aria-label="winterscopex.com"><a class="home" href="/">Home</a><a class="priv" href="/sponsor-tracker/" hidden>Deals</a><a class="priv" href="/sponsor-tracker/unanswered.html" hidden>Unanswered</a><a href="index.html" data-p="kit">Media kit</a><a href="analytics.html" data-p="an">Analytics</a></nav>
   <main id="app"></main>
 </div>
-<script src="data.js?v=202612241745"></script>
+<script src="data.js?v=202612242304"></script>
 <script>
 if (!window.DATA || (!DATA.reels.length && !DATA.followers.length)) {
   document.addEventListener("DOMContentLoaded", () => {
@@ -39,7 +39,7 @@ if (!window.DATA || (!DATA.reels.length && !DATA.followers.length)) {
   window.__EMPTY = true;
 }
 </script>
-<script src="common.js?v=202612241745"></script>
+<script src="common.js?v=202612242304"></script>
 <script>
 if (!window.__EMPTY) {
 mark("kit");
@@ -164,9 +164,9 @@ html += `<h2>Top reels</h2><div class="seg" role="group" aria-label="Top reels r
   <button data-r="all" aria-pressed="true">All time</button><button data-r="90" aria-pressed="false">Last 90 days</button></div>
   <div id="topbody">${topCards("all")}</div>`;
 
-// Brand results: the sponsored reels listed under "results" in partners.json
-const ADS = D.reels.filter(r => r.ad && r.brand && val(r) != null);
-const RESULTS = (D.results || []).map(id => ADS.find(r => r.id === id)).filter(Boolean);
+// Brand results: the three sponsored reels with the most views
+const ADS = D.reels.filter(r => r.ad && r.brand && r.kind !== "post" && val(r) != null);
+const RESULTS = [...ADS].sort((a, b) => val(b) - val(a)).slice(0, 3);
 if (RESULTS.length) {
   const times = {}; ADS.forEach(r => { times[r.brand] = (times[r.brand] || 0) + 1; });
   html += `<h2>Brand results</h2><p class="lede">Sponsored reels and how they performed. Tap one for its numbers.</p><div class="reels results">${RESULTS.map(r => `
