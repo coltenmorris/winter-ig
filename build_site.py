@@ -109,7 +109,7 @@ def build():
             "title": " ".join(w for w in caption.split("\n")[0].split() if not w.startswith("#"))[:70] or "Untitled",
             "tags": sorted({w[1:].lower().strip(".,!?") for w in caption.split() if w.startswith("#") and len(w) > 1}),
             "posted": posted.strftime("%Y-%m-%dT%H:%M"), "ts": int(posted.timestamp() * 1000), "date": posted.strftime("%Y-%m-%d"),
-            "thumb": m["thumbnail_url"], "link": m["permalink"], "trial": bool(m["is_trial"]) or m["id"] in fl["trial"],
+            "thumb": pictures.cover(m["id"], m["thumbnail_url"]), "link": m["permalink"], "trial": bool(m["is_trial"]) or m["id"] in fl["trial"],
             "ad": m["id"] in fl["ads"], "brand": fl["ads"].get(m["id"], {}).get("brand", ""),
             "kind": db.media_kind(m["media_type"], m["product_type"]), "media_type": m["media_type"],
             **marks, "total": stats(snaps[-1]),
@@ -159,7 +159,7 @@ def build():
 
     data = {
         "profile": {"name": setting("profile_name"), "username": setting("profile_username"),
-                    "bio": setting("profile_biography"), "pic": setting("profile_profile_picture_url")},
+                    "bio": setting("profile_biography"), "pic": pictures.cover("profile", setting("profile_profile_picture_url"))},
         "followers": followers, "daily": daily, "demographics": demo, "demo_source": demo_source,
         "demo_prev": demo_prev, "demo_prev_month": prev_month_name,
         "audiences": audiences, "audiences_prev": {"followers": audiences_prev.get("followers", {})},
@@ -172,7 +172,6 @@ def build():
         "created": os.getenv("ACCOUNT_CREATED") or "June 15th, 2026",
         "contact": os.getenv("CONTACT_EMAIL") or None, "tagline": os.getenv("CREATOR_TAGLINE") or None,
         "partners": [b for b in kit.get("brands", []) if b],
-        "results": [str(i) for i in kit.get("results", [])],
         "services": [s for s in kit.get("services", []) if s.get("name")], "service_note": kit.get("service_note"),
         "updated": datetime.now(timezone.utc).astimezone(TZ).strftime("%B %-d, %Y"),
     }

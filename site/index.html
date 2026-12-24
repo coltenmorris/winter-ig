@@ -164,9 +164,9 @@ html += `<h2>Top reels</h2><div class="seg" role="group" aria-label="Top reels r
   <button data-r="all" aria-pressed="true">All time</button><button data-r="90" aria-pressed="false">Last 90 days</button></div>
   <div id="topbody">${topCards("all")}</div>`;
 
-// Brand results: the sponsored reels listed under "results" in partners.json
-const ADS = D.reels.filter(r => r.ad && r.brand && val(r) != null);
-const RESULTS = (D.results || []).map(id => ADS.find(r => r.id === id)).filter(Boolean);
+// Brand results: the three sponsored reels with the most views
+const ADS = D.reels.filter(r => r.ad && r.brand && r.kind !== "post" && val(r) != null);
+const RESULTS = [...ADS].sort((a, b) => val(b) - val(a)).slice(0, 3);
 if (RESULTS.length) {
   const times = {}; ADS.forEach(r => { times[r.brand] = (times[r.brand] || 0) + 1; });
   html += `<h2>Brand results</h2><p class="lede">Sponsored reels and how they performed. Tap one for its numbers.</p><div class="reels results">${RESULTS.map(r => `

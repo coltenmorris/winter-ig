@@ -1,10 +1,13 @@
 """Shared pieces for the tests: an empty database and a stand-in for Instagram. No test uses the internet."""
+import io
 import json
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -19,7 +22,6 @@ import sync  # noqa: E402
 @pytest.fixture(autouse=True)
 def pacific(monkeypatch):
     """The sync runs on Pacific time, like in GitHub Actions."""
-    import time
     monkeypatch.setenv("TZ", "America/Los_Angeles")
     time.tzset()
     yield
@@ -31,6 +33,7 @@ def pacific(monkeypatch):
 def conn(tmp_path, monkeypatch):
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "ig.db")
     monkeypatch.setattr(pictures, "FOLDER", tmp_path / "docs" / "stories")
+    monkeypatch.setattr(pictures, "COVERS", tmp_path / "docs" / "covers", raising=False)
     monkeypatch.setattr(sync, "TOKEN_FILE", tmp_path / ".token")
     monkeypatch.setenv("IG_ACCESS_TOKEN", "IGtest")
     c = db.connect()
@@ -116,3 +119,23 @@ def instagram(conn, monkeypatch):
     ig = FakeInstagram()
     monkeypatch.setattr(sync, "InstagramClient", lambda token: ig)
     return ig
+
+
+def link(ends_in_days, name="p.jpg") -> str:
+    """A picture link the way Instagram writes it: oe= says when it ends, and everything after the ? changes at every update."""
+    return f"https://scontent.example/v/{name}?a={time.time_ns()}&oe={int(time.time() + ends_in_days * 86400):X}&b=2"
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """Serves one large photo for any link and notes which links were opened."""
+    buf = io.BytesIO()
+    exif = Image.Exif(); exif[0x010F] = "CameraMaker"
+    Image.new("RGB", (1080, 1920), "#445544").save(buf, "JPEG", exif=exif)
+
+    class Reply:
+        content = buf.getvalue()
+        def raise_for_status(self): pass
+    opened = []
+    monkeypatch.setattr(pictures.requests, "get", lambda url, timeout: opened.append(url) or Reply())
+    return opened
