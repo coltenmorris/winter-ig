@@ -148,8 +148,30 @@ def run_sync(log=print, include_photos: bool = True) -> int:
         log("  Fix: generate a new token with the instagram_manage_insights permission and update IG_ACCESS_TOKEN.")
     sync_stories(conn, client, log)
     maybe_refresh(conn, client, log)
+    save_covers(conn, log)
     log("Sync complete.")
     return len(videos)
+
+
+def save_covers(conn, log=print):
+    """Copies of every cover and of the profile picture. Most are there already, so this only fetches new and changed ones."""
+    posts = conn.execute("SELECT id, thumbnail_url FROM media WHERE gone_on IS NULL ORDER BY posted_at DESC").fetchall()
+    wanted = [("profile", db.get_setting(conn, "profile_profile_picture_url"), pictures.PROFILE_WIDTH),
+              *((i, url, pictures.COVER_WIDTH) for i, url in posts)]
+    saved = failed = 0
+    for item, url, width in wanted:
+        try:
+            if pictures.save_cover(item, url, width):
+                saved, failed = saved + 1, 0
+        except Exception as e:  # the numbers matter more than a picture
+            failed += 1
+            if failed == 1:
+                log(f"Could not save a reel cover ({type(e).__name__}); the next run tries again.")
+            if failed == 3:  # in a row: the picture servers are not answering
+                break
+    pictures.drop_covers({item for item, *_ in wanted})
+    if saved:
+        log(f"Saved {saved} new cover{'' if saved == 1 else 's'}.")
 
 
 def refresh_daily(conn, client: InstagramClient, log=print):

@@ -147,10 +147,10 @@ function openReel(id) {
     dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   }
   const rows = MS.map(([k, l]) => `<tr><th>${l}</th><td>${cell(r.h24, k)}</td><td>${cell(r.week, k)}</td><td>${cell(r.total, k)}</td></tr>`).join("");
-  dlg.innerHTML = `<button class="close" onclick="this.closest('dialog').close()">Close</button>
+  dlg.innerHTML = `<div class="mbar"><span>${fmtDate(r.posted, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at ${fmtTime(r.posted)}${r.trial ? ", trial reel" : ""}</span>
+    <button class="close" onclick="this.closest('dialog').close()">Close</button></div>
   <div class="mbody">
     <div class="mhead">${thumb(r)}<div>
-      <div class="na" style="font-size:.9rem">${fmtDate(r.posted, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} at ${fmtTime(r.posted)}${r.trial ? ", trial reel" : ""}</div>
       <div class="cap">${esc(r.caption || "No caption")}</div>
       ${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Open on Instagram</a>` : ""}
     </div></div>
@@ -160,6 +160,7 @@ function openReel(id) {
     ${r.series.length > 1 ? `<h3 style="margin-top:18px">${HAS_VIEWS ? "Views" : "Likes"} since posting</h3>` + lineChart(r.series, { h: 170, label: `${HAS_VIEWS ? "Views" : "Likes"} since posting` }) : ""}
   </div>`;
   dlg.showModal();
+  dlg.scrollTop = 0;  // the reel opened before may have been scrolled
 }
 
 // Section wheel (analytics page): the page's headings on a dial at the left, like a document outline.

@@ -1,5 +1,5 @@
 {
-  "_note": "Media kit sections you write yourself. brands: names in Brand partnerships, largest social following first. results: Instagram ids of the sponsored reels in Brand results, in order (their numbers update on their own). services and service_note: Work with me.",
+  "_note": "Media kit sections you write yourself. brands: names in Brand partnerships, largest social following first. services and service_note: Work with me.",
   "brands": [
     "Skintific",
     "Starface",
@@ -21,10 +21,5 @@
       "detail": "A reel with stories, or several reels across a campaign."
     }
   ],
-  "service_note": "Rates on request. Usage rights and running a post as a paid ad are quoted separately.",
-  "results": [
-    "18156318259532304",
-    "18138322735780273",
-    "18087681656283841"
-  ]
+  "service_note": "Rates on request. Usage rights and running a post as a paid ad are quoted separately."
 }

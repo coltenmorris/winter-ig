@@ -1,36 +1,14 @@
 """Instagram's picture links stop working after about five days, so a small copy is kept with the site."""
-import io
-import time
-
-import pytest
 from PIL import Image
 
 import pictures
 import sync
-
-
-def link(ends_in_days):
-    return f"https://scontent.example/p.jpg?a=1&oe={int(time.time() + ends_in_days * 86400):X}&b=2"
+from conftest import link
 
 
 def story(i, url, media_type="IMAGE"):
     key = "media_url" if media_type == "IMAGE" else "thumbnail_url"
     return {"id": str(i), "media_type": media_type, "timestamp": "2026-12-18T19:37:26+0000", "permalink": "x", key: url}
-
-
-@pytest.fixture
-def web(monkeypatch):
-    """Serves one large photo for any link and notes which links were opened."""
-    buf = io.BytesIO()
-    exif = Image.Exif(); exif[0x010F] = "CameraMaker"
-    Image.new("RGB", (1080, 1920), "#445544").save(buf, "JPEG", exif=exif)
-
-    class Reply:
-        content = buf.getvalue()
-        def raise_for_status(self): pass
-    opened = []
-    monkeypatch.setattr(pictures.requests, "get", lambda url, timeout: opened.append(url) or Reply())
-    return opened
 
 
 def test_a_small_copy_is_saved_when_a_story_is_first_seen(instagram, conn, web):

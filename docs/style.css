@@ -238,14 +238,17 @@ input[type="date"] { font: inherit; font-size: .95rem; color: var(--mist); backg
 .wk .c.thin { background: none; box-shadow: inset 0 0 0 1px var(--rule); color: var(--stone); font-weight: 400; }
 .wk .h { padding-left: 4px; font-weight: 500; }
 
-/* Modal */
-dialog { border: 1px solid var(--rule); padding: 0; width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 32px); background: var(--canopy); color: var(--mist); }
+/* Modal. Its height is a share (%) of what is on the screen, never of 100vh: on phones that includes the strip behind the browser's
+   address bar, and the top of the pop-up, with Close in it, ended up there. The bar with Close stays put while the rest scrolls. */
+dialog { border: 1px solid var(--rule); padding: 0; width: min(720px, calc(100vw - 24px)); max-height: calc(100% - 32px); overscroll-behavior: contain; background: var(--canopy); color: var(--mist); }
 dialog::backdrop { background: rgba(6,9,7,.72); }
+.mbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 10px 10px 26px;
+  background: var(--canopy); border-bottom: 1px solid var(--rule); color: var(--stone); font-size: .9rem; }
 .mbody { padding: 24px 26px 26px; }
 .mhead { display: grid; grid-template-columns: 96px 1fr; gap: 18px; margin-bottom: 18px; }
 .mhead .thumb { width: 96px; }
-.mhead .cap { margin: 6px 0 8px; overflow-wrap: anywhere; white-space: pre-line; max-height: 9.5em; overflow-y: auto; }
-.close { position: sticky; top: 0; float: right; margin: 10px 10px 0 0; background: var(--mist); color: var(--abyss); border: 0; font: 600 .9rem var(--sans); padding: 6px 14px; cursor: pointer; z-index: 2; }
+.mhead .cap { margin: 0 0 8px; overflow-wrap: anywhere; white-space: pre-line; max-height: 9.5em; overflow-y: auto; }
+.close { flex: none; background: var(--mist); color: var(--abyss); border: 0; font: 600 .9rem var(--sans); padding: 6px 14px; cursor: pointer; }
 table.ms { width: 100%; border-collapse: collapse; table-layout: fixed; }
 table.ms th, table.ms td { padding: 9px 6px; border-bottom: 1px solid var(--rule); text-align: right; }
 table.ms thead th { color: var(--stone); font-weight: 500; font-size: .82rem; vertical-align: bottom; }
@@ -307,8 +310,12 @@ table.ms td { font-size: 1.15rem; font-weight: 700; letter-spacing: -.03em; }
   .demo-age { margin-top: 22px; }
   table.ms th, table.ms td { padding: 8px 3px; font-size: .82rem; }
   table.ms td { font-size: .98rem; }
-  .mbody { padding: 18px 16px; }
+  /* the pop-up is a sheet at the bottom: the space left above it keeps Close well clear of the address bar */
+  dialog { width: 100%; max-width: 100%; max-height: 88%; margin: auto 0 0; border-width: 1px 0 0; }
+  .mbar { padding-left: 16px; }
+  .mbody { padding: 18px 16px 28px; }
 }
+@media (max-width: 760px), (pointer: coarse) { .close { min-height: 44px; padding: 0 20px; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 
 /* stories */

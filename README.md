@@ -15,7 +15,7 @@ Three jobs do it (see the **Actions** tab). Instagram syncs are free.
 
 | Job | What it does |
 |---|---|
-| **Daily Instagram sync** | Reads every number, saves it in `ig_analytics.db` and rebuilds the pages in `docs/`. It goes ahead when the last full sync is 7 or more hours old. |
+| **Daily Instagram sync** | Reads every number, saves it in `ig_analytics.db` and rebuilds the pages in `docs/`. It also keeps a copy of new and changed covers, because Instagram's picture links end after about five days. It goes ahead when the last full sync is 7 or more hours old. |
 | **Hourly story sync** | Saves the counts and a small copy of the picture of stories while they are up, because Instagram drops story counts after 24 hours. Also counts reels that are 24 hours or 7 days old right then. |
 | **Clock** | Starts the other two on time, because GitHub's own schedule skips most runs. It needs the one-time setup below. Without it the numbers still update, but often hours late. |
 
@@ -40,6 +40,7 @@ The Clock then shows a run that is "Waiting" most of the time. That is normal, a
 - **Averages** on the media kit, and the same ones at the top of Analytics, leave out ads, trial reels, and reels
   less than 3 days old, which are still collecting views. With fewer than 3 reels in a range, the next longer range
   is used and the label says so.
+- **Brand results** on the media kit: the three sponsored reels with the most views. It updates by itself.
 - **Trial reels:** Instagram doesn't say which reels are trial reels. It does say which ones never went to the feed,
   so those count as trial reels. That answer can stay the same after a trial reel is shared with everyone. If so,
   add the reel's link to `on_profile` in `flags.json`, and it counts from the next update.
@@ -49,7 +50,7 @@ The Clock then shows a run that is "Waiting" most of the time. That is normal, a
 
 | File | What it holds |
 |---|---|
-| `partners.json` | The media kit's brand names, brand results and "Work with me". |
+| `partners.json` | The media kit's brand names and "Work with me". |
 | `flags.json` | Reels tagged as ads by hand, and links of the trial reels that were shared with everyone (`on_profile`). |
 | `deal_ads.json` | Reels confirmed as ads on the deal pages. Copied from there by itself; these win over `flags.json`. |
 
