@@ -52,6 +52,11 @@ def get_token(conn=None) -> str:
     return clean_token(os.getenv("IG_ACCESS_TOKEN", ""))
 
 
+def instagram(conn) -> InstagramClient:
+    """A client for the saved token, told which account was read last: not every token can look that up."""
+    return InstagramClient(get_token(conn), account=db.get_setting(conn, "account_id"))
+
+
 def save_token(new: str, log=print):
     """Store a refreshed token. In GitHub Actions, update the repo secret if GH_PAT is set."""
     if os.getenv("GITHUB_ACTIONS"):
@@ -85,10 +90,12 @@ def maybe_refresh(conn, client: InstagramClient, log=print):
 
 def run_sync(log=print, include_photos: bool = True) -> int:
     conn = db.connect()
-    client = InstagramClient(get_token(conn))
+    client = instagram(conn)
     today = date.today().isoformat()
 
     me = client.me()
+    if client.uid != "me":
+        db.set_setting(conn, "account_id", client.uid)
     db.upsert_account(conn, today, me)
     db.save_profile(conn, me)
     refresh_daily(conn, client, log)
@@ -220,7 +227,7 @@ def sync_stories(conn=None, client: InstagramClient | None = None, log=print) ->
     """Save stats for stories that are live right now. Instagram drops them 24 hours after posting,
     so a separate hourly job runs this to catch each story's final numbers."""
     conn = conn or db.connect()
-    client = client or InstagramClient(get_token(conn))
+    client = client or instagram(conn)
     try:
         stories = client.list_stories()
     except InstagramError as e:
@@ -334,7 +341,7 @@ if __name__ == "__main__":
         try:
             if a.stories_only:
                 conn = db.connect()
-                client = InstagramClient(get_token(conn))
+                client = instagram(conn)
                 sync_stories(conn, client)
                 sync_marks(conn, client)
             else:

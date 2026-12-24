@@ -79,7 +79,7 @@ class FakeInstagram:
 
     def __init__(self, media=(), views=None, stories=()):
         self.media, self.views, self.stories = list(media), views or {}, list(stories)
-        self.insight_errors, self.asked = [], []
+        self.insight_errors, self.asked, self.uid = [], [], "me"
 
     def me(self):
         return {"username": "someone", "followers_count": 1000, "follows_count": 10, "media_count": len(self.media),
@@ -117,7 +117,7 @@ class FakeInstagram:
 @pytest.fixture
 def instagram(conn, monkeypatch):
     ig = FakeInstagram()
-    monkeypatch.setattr(sync, "InstagramClient", lambda token: ig)
+    monkeypatch.setattr(sync, "InstagramClient", lambda token, account=None: ig)
     return ig
 
 
