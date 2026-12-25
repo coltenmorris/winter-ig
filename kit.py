@@ -123,37 +123,41 @@ class Kit:
         self.audiences = sorted(data["audiences"])
         # Views are the main measure. If Instagram hasn't returned views yet, the pages go by likes.
         self.main = "views" if known(data["reels"], "views") else "likes"
-        # Averages and top reels: no photos and no ads
+        # Top reels: no photos and no ads. The averages also leave out trial reels, which Instagram only shows to people who don't
+        # follow the account.
         self.reels = [r for r in data["reels"] if r["kind"] != "post" and not r["ad"]]
+        self.counted = [r for r in self.reels if not r["trial"]]
+        self.averages_note = '<p class="note">Averages leave out ads and trial reels.</p>' if any(r["trial"] for r in data["reels"]) else ""
 
     def age(self, reel) -> float:
         return (self.now - reel["ts"] / 1000) / DAY
 
-    def between(self, youngest, oldest) -> list:
-        """Reels of these ages, in days."""
-        return [r for r in self.reels if youngest <= self.age(r) <= oldest]
+    def between(self, reels, youngest, oldest) -> list:
+        """Those of these ages, in days."""
+        return [r for r in reels if youngest <= self.age(r) <= oldest]
 
-    def period(self, days) -> tuple[list, str]:
-        """The reels behind the averages, and what to call them. Those under 3 days old are still collecting views."""
-        reels = self.between(3, days or math.inf)
-        if days == 90 and len(reels) < FEW:
-            return self.reels, "all time"
-        return (reels, f"last {days} days") if days else (reels or self.reels, "all time")
+    def period(self, days) -> tuple[list, str, int | None]:
+        """The reels behind the averages, what to call them, and how many days they cover. Those under 3 days old are still collecting
+        views. With too few reels in a range, the next longer one is used and the label says so."""
+        for n in (30, 90):
+            if days and n >= days and len(reels := self.between(self.counted, 3, n)) >= FEW:
+                return reels, f"last {n} days", n
+        return self.between(self.counted, 3, math.inf) or self.counted, "all time", None
 
     # ---------------- sections ----------------
     def board(self, days) -> str:
         """The six numbers under the time-range switch. days: 30, 90, or None for all time."""
-        reels, label = self.period(days)
-        before = [r for r in self.between(days, 2 * days) if self.age(r) > days] if days else []
+        reels, label, span = self.period(days)
+        before = [r for r in self.between(self.counted, span, 2 * span) if self.age(r) > span] if span else []
         main, rates, saved = known(reels, self.main), known(reels, "engagement"), known(reels, "saved")
         tile = lambda value, what, arrow="": f'<div><div class="v">{value}</div>{arrow}<div class="k">{what}</div></div>'
         rate_before = average(known(before, "engagement")) if len(before) >= FEW else None
         views = {30: self.data["views_30d"], 90: self.data["views_90d"], None: self.data["views_all"]}[days]
         return '<div class="board glass six">' + "".join([
             tile(short(median(main) if main else None), f"Typical {self.main} per reel (median), {label}"),
-            tile(short(average(main)), f"Average {self.main} per reel, {label}", self.views_change(reels, before, days)),
+            tile(short(average(main)), f"Average {self.main} per reel, {label}", self.views_change(reels, before, span)),
             tile(pct(average(rates)), f"Engagement rate, {label}",
-                 change(average(rates), rate_before, f"vs the {days} days before ({len(before)} reels)", points=True))
+                 change(average(rates), rate_before, f"vs the {span} days before ({len(before)} reels)", points=True))
             if self.main == "views" else tile(len(reels), f"Reels published, {label}"),
             tile(short(median(saved) if saved else None), f"Typical saves per reel (median), {label}"),
             tile(short(views), f"Views in the last {days} days" if days else "Views, all time"),
@@ -215,7 +219,7 @@ class Kit:
 
     def top_reels(self, days) -> str:
         """The six most viewed, of all time or of the last `days` days."""
-        found = [r for r in self.between(-math.inf, days or math.inf) if r["total"][self.main] is not None]
+        found = [r for r in self.between(self.reels, -math.inf, days or math.inf) if r["total"][self.main] is not None]
         found = sorted(found, key=lambda r: -r["total"][self.main])[:6]
         lede = (f'<p class="lede">Most-{"viewed" if self.main == "views" else "liked"} reels{f" posted in the last {days} days" if days else ""}. '
                 "Tap one for its numbers.</p>")

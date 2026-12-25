@@ -298,7 +298,7 @@ table.ms .na {{ font-size:.78rem; font-weight: 400; color:{STONE}; letter-spacin
 .popup table.ms tr {{ border: 0; }}
 .popup table.ms th, .popup table.ms td {{ border: 0; border-bottom: 1px solid {RULE_C}; font-feature-settings: normal; }}
 .popup h3 {{ margin-top: 8px; }}
-.popup p.note, .panel p.note {{ font-size:.82rem; margin: 10px 0 0; }}
+.popup p.note, .panel p.note, .board + p.note {{ font-size:.82rem; margin: 10px 0 0; }}
 p.note.refreshed {{ font-size:.82rem; margin-top: 22px; }}
 svg.chart {{ width:100%; height:auto; display:block; overflow:visible; }}
 svg.chart text {{ font-family: '{FONT}', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; fill:{STONE}; }}

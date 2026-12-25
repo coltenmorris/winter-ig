@@ -62,7 +62,7 @@ def board_block():
     """The time-range switch sitting right above the numbers it controls."""
     with st.container(key="winbox"):
         win = st.segmented_control("Time range", list(WINDOWS), default="Last 90 days", key="win", label_visibility="collapsed")
-        show(kit.board(WINDOWS[win or "Last 90 days"]))
+        show(kit.board(WINDOWS[win or "Last 90 days"]) + kit.averages_note)
 
 
 live_on = st.session_state.get("live_kit", False)

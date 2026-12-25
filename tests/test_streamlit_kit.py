@@ -97,6 +97,7 @@ WEBSITE = "return page.evaluate(() => {" + SAYS + """
   for (const h of document.querySelectorAll('h2')) if (/^(Brand|Work)/.test(h.textContent)) { const part = document.createElement('div');
     for (let e = h.nextElementSibling; e && !e.matches('h2, .foot'); e = e.nextElementSibling) part.append(e.cloneNode(true)); out[h.textContent] = says(part); }
   for (const id of cards) { openReel(id); out['reel-' + id] = says(document.querySelector('dialog')); }
+  const aside = document.querySelector('#board + .note'); if (aside) out.note = says(aside);
   out.foot = says(document.querySelector('.foot')); return out; });"""
 STREAMLIT = "return page.evaluate(() => {" + SAYS + """
   document.querySelectorAll('[popover]').forEach(p => { out[p.id] = says(p); p.remove(); });
@@ -110,7 +111,7 @@ def test_it_says_the_same_as_the_website(account, posts):
     kit = Kit(build_site.collect(), contact="hello@example.com")
     parts = {**{f"board {days or 'all'}": kit.board(days) for days in (30, 90, None)}, **{f"audience {who}": kit.audience(who) for who in kit.audiences},
              "top all": kit.top_reels(None), "top 90": kit.top_reels(90), "Brand results": kit.brand_results(),
-             "Brand partnerships": kit.brand_partnerships(), "Work with me": kit.work_with_me(), "foot": kit.foot()}
+             "Brand partnerships": kit.brand_partnerships(), "Work with me": kit.work_with_me(), "note": kit.averages_note, "foot": kit.foot()}
     assert not any("\n" in part for part in parts.values())  # Streamlit would read what follows an empty line as headings and lists
     (folder / "kit.html").write_text('<!doctype html><meta charset="utf-8">' + "".join(f'<section id="{name}">{part}</section>' for name, part in parts.items() if part))
     website, streamlit = browse(folder, WEBSITE, name="index.html"), browse(folder, STREAMLIT, name="kit.html")
@@ -169,7 +170,7 @@ def test_the_page_has_the_sections_of_the_website_in_its_order(page, account, si
     website = browse(site.out, "return page.evaluate(() => [...document.querySelectorAll('h2')].map(h => h.textContent));", name="index.html")
     assert [m.removeprefix("## ") for m in shown(app) if m.startswith("## ")] == website
     kit = Kit(build_site.collect(), contact="hello@example.com")
-    for part in (kit.board(90), *map(kit.audience, kit.audiences[:1]), kit.top_reels(None), kit.brand_results(), kit.brand_partnerships(),
+    for part in (kit.board(90) + kit.averages_note, *map(kit.audience, kit.audiences[:1]), kit.top_reels(None), kit.brand_results(), kit.brand_partnerships(),
                  kit.work_with_me(), kit.foot()):
         assert part in shown(app) or not part
 
@@ -177,7 +178,7 @@ def test_the_page_has_the_sections_of_the_website_in_its_order(page, account, si
 def test_the_switches_change_the_numbers(page):
     app = page(busy)
     kit = Kit(build_site.collect(), contact="hello@example.com")
-    for key, choice, part in (("win", "Last 30 days", kit.board(30)), ("win", "All time", kit.board(None)),
+    for key, choice, part in (("win", "Last 30 days", kit.board(30) + kit.averages_note), ("win", "All time", kit.board(None) + kit.averages_note),
                               ("aud", "Viewers, all time", kit.audience("viewers")), ("top_range", "Last 90 days", kit.top_reels(90))):
         assert part not in shown(app)
         app.segmented_control(key=key).set_value(choice).run()
