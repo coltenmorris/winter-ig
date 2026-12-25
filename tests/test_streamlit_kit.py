@@ -2,6 +2,9 @@
 import base64
 import json
 import random
+import shutil
+import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -199,6 +202,27 @@ def test_the_live_count_takes_the_place_of_the_follower_number_and_the_rest_stay
 
 def test_before_the_first_sync_the_page_says_so(page, conn):
     assert any("after the first sync" in m for m in shown(page()))
+
+
+UPDATE = """
+import os
+from streamlit.testing.v1 import AppTest
+styles = lambda: AppTest.from_file(os.path.abspath("app.py"), default_timeout=30).run().markdown[0].value
+assert "/* newer */" not in styles()
+text = open("shared.py").read().replace("/* Reel cards", "/* newer */ /* Reel cards")
+open("shared.py", "w").write(text)
+os.utime("shared.py", (2e9, 2e9))
+print("newer" if "/* newer */" in styles() else "still the old styles")
+"""
+
+
+def test_after_an_update_the_app_uses_only_the_new_files(tmp_path):
+    """Online, an update replaces the files of the running app. Streamlit reads the pages again, but keeps the other files in memory."""
+    pytest.importorskip("streamlit")
+    for file in [*ROOT.glob("*.py"), ROOT / "thermal.css"]:
+        shutil.copy(file, tmp_path)
+    ran = subprocess.run([sys.executable, "-c", UPDATE], cwd=tmp_path, capture_output=True, text=True)
+    assert ran.stdout.strip() == "newer", ran.stdout + ran.stderr[-600:]
 
 
 @pytest.fixture

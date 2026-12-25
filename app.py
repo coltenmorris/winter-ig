@@ -1,7 +1,21 @@
 """Entry point.  Run with:  streamlit run app.py"""
+import sys
+from pathlib import Path
+
 import streamlit as st
 
-from shared import chart_theme, inject_css
+
+@st.cache_resource(show_spinner=False, max_entries=1)
+def forget_old_files(written: dict):
+    """An update online replaces the files of the running app. If nobody has it open at that moment, Streamlit reads the pages
+    again but keeps the other files (shared.py, kit.py...) in memory, which would mix old and new. This runs once per update."""
+    for name in written:
+        sys.modules.pop(name, None)
+
+
+forget_old_files({f.stem: f.stat().st_mtime_ns for f in sorted(Path(__file__).parent.glob("*.py"))})
+
+from shared import chart_theme, inject_css  # noqa: E402  (only after the line above)
 
 st.set_page_config(page_title="Media Kit", page_icon="🌿", layout="wide")
 inject_css()
