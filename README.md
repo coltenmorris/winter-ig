@@ -87,5 +87,7 @@ python -m http.server -d docs   # shows them at http://localhost:8000
 python -m pytest tests
 ```
 
-`app.py` and the files it uses (`media_kit.py`, `creator.py`, `calendar_page.py`, `live.py`, `shared.py`,
-`.streamlit/`) are an older version of these pages for Streamlit. The website doesn't use them.
+`app.py` and the files it uses (`media_kit.py`, `kit.py`, `creator.py`, `calendar_page.py`, `live.py`, `shared.py`,
+`.streamlit/`) show these pages in Streamlit, with a live follower count. The website doesn't use them. Their media kit
+says the same as the website's: after changing `site/index.html`, make the same change in `kit.py`
+(`tests/test_streamlit_kit.py` fails until both agree). Their Analytics and Calendar pages are an older version.

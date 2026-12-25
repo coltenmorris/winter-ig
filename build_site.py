@@ -86,7 +86,8 @@ def _num(v):
     return float(v) if v not in (None, "", "None") else None
 
 
-def build():
+def collect() -> dict:
+    """Everything the pages show, from the database and the files kept by hand. The Streamlit media kit reads it too."""
     conn = db.connect()
     conn.row_factory = sqlite3.Row
     setting = lambda k: (conn.execute("SELECT value FROM settings WHERE key=?", (k,)).fetchone() or [None])[0]
@@ -176,7 +177,11 @@ def build():
         "updated": datetime.now(timezone.utc).astimezone(TZ).strftime("%B %-d, %Y"),
     }
     conn.close()
+    return data
 
+
+def build():
+    data = collect()
     OUT.mkdir(exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M")
     for f in SRC.iterdir():
@@ -191,7 +196,7 @@ def build():
                 shutil.copy2(f, OUT / f.name)
     (OUT / ".nojekyll").touch()
     (OUT / "data.js").write_text("window.DATA = " + json.dumps(data, separators=(",", ":")) + ";\n")
-    print(f"Built site with {len(reels)} reels into {OUT}")
+    print(f"Built site with {len(data['reels'])} reels into {OUT}")
 
 
 if __name__ == "__main__":

@@ -1,81 +1,47 @@
-"""Partner-facing media kit."""
+"""Partner-facing media kit: the same sections as on the website (kit.py), plus a live follower count."""
 import html
-import json
-from pathlib import Path
-from datetime import datetime
 
-import pandas as pd
 import streamlit as st
 
+import build_site
 import db
 import flags as flags_mod
+from kit import Kit, picture
+from shared import cfg, fmt_num
 
-from shared import LANE, MOSS, SAGE, NAVY, SAND, SPLIT, RULE, cfg, fmt_num, load, video_table
 
-media, snaps, acct, daily, demo, profile = load()
-t_all = flags_mod.ensure_tags(video_table(media, snaps, window_days=30))
-t = t_all[(t_all["kind"] == "reel") & (t_all["is_ad"] == 0)] if not t_all.empty else t_all  # organic reels only
+@st.cache_data(ttl=300, show_spinner=False)
+def site_data(saved: list) -> dict:
+    """What the website is built from. `saved` is when the files behind it last changed, so a sync shows up right away."""
+    return build_site.collect()
 
-if t.empty or acct.empty:
+
+data = site_data([f.stat().st_mtime if f.exists() else 0 for f in (db.DB_PATH, flags_mod.FLAGS_PATH, flags_mod.DEAL_ADS_PATH,
+                                                                   build_site.ROOT / "partners.json")])
+if not data["reels"] or not data["followers"]:
     st.header("Media kit")
     st.write("Stats will appear here after the first sync.")
     st.stop()
 
 esc = html.escape
-name = cfg("CREATOR_NAME") or profile.get("name") or profile.get("username", "")
-handle = profile.get("username") or acct["username"].dropna().iloc[-1]
-bio = cfg("CREATOR_TAGLINE") or profile.get("biography", "")
-email = cfg("CONTACT_EMAIL")
-pic = profile.get("profile_picture_url")
-
-# ---------------- headline numbers ----------------
-now = acct["captured_date"].max()
-followers = int(acct["followers"].iloc[-1])
-
-recent = t[(t["age_days"] <= 90) & (t["age_days"] >= 3)]
-recent_label = "last 90 days"
-if len(recent) < 3:
-    recent, recent_label = t, "all time"
-HAS_VIEWS = t["views"].notna().any()
-MAIN, MAIN_L = ("views", "views") if HAS_VIEWS else ("likes", "likes")
-avg_views = recent[MAIN].mean()
-eng = recent["engagement_rate"].mean() if HAS_VIEWS else None
-
-# The same figures as they stood a month ago: reels posted up to 30 days ago, same window rules.
-then = t[t["age_days"] >= 30].assign(age_days=lambda d: d["age_days"] - 30)
-prev_recent = then[(then["age_days"] <= 90) & (then["age_days"] >= 3)]
-if len(prev_recent) < 3:
-    prev_recent = then
-prev_avg = prev_recent[MAIN].mean() if len(prev_recent) else None
-prev_eng = prev_recent["engagement_rate"].mean() if HAS_VIEWS and len(prev_recent) else None
+kit, profile = Kit(data, contact=cfg("CONTACT_EMAIL")), data["profile"]
 
 
-def last_month(cur, prev, show):
-    """'Last month X' line, with a green arrow only when the figure went up."""
-    if prev is None or prev != prev or cur is None or cur != cur:
-        return ""
-    arrow = '<span class="up" aria-label="up from last month">&#9650;</span>' if cur > prev else ""
-    return f'<div class="lm">{arrow}Last month {show(prev)}</div>'
+def show(part: str):
+    st.markdown(part, unsafe_allow_html=True)
 
-d30 = daily[daily["captured_date"] > now - pd.Timedelta(days=30)]
-# Prefer Instagram's own 30-day total; otherwise only sum daily numbers once they cover the full 30 days.
-_c = db.connect()
-_v30 = _c.execute("SELECT value FROM settings WHERE key='views_30d'").fetchone()
-_c.close()
-if _v30 and _v30[0] not in (None, "", "None"):
-    views_30, v30_label = float(_v30[0]), "Views in the last 30 days"
-elif d30["views"].notna().sum() >= 28:
-    views_30, v30_label = d30["views"].sum(), "Views in the last 30 days"
-else:
-    views_30, v30_label = t[MAIN].sum(), f"Total {MAIN_L} across reels"
-best_reel = t[MAIN].max()
 
 # ---------------- hero ----------------
+followers = data["followers"][-1]["n"]
+handle = profile["username"] or ""
+name = cfg("CREATOR_NAME") or profile["name"] or handle
+bio = cfg("CREATOR_TAGLINE") or profile["bio"] or ""
 created = cfg("ACCOUNT_CREATED", "June 15th, 2026")
+pic = picture(profile["pic"])
 avatar = (f'<img class="avatar" src="{esc(pic)}" alt="" referrerpolicy="no-referrer">' if pic
-          else f'<div class="avatar">{esc((name or handle)[:1].upper())}</div>')
-contact = (f'<a class="contact" href="mailto:{esc(email)}?subject=Partnership%20with%20%40{esc(handle)}">'
-           f'Contact for partnerships</a>' if email else "")
+          else f'<div class="avatar">{esc(name[:1].upper())}</div>')
+# An empty line would end the HTML for Streamlit, so one in the bio gets a space
+bio = "\n".join(line.strip() and esc(line) or "&nbsp;" for line in bio.splitlines())
 count_html = f"""  <div class="count glass">
     <span class="px"></span>
     <div class="n">{fmt_num(followers)}</div>
@@ -83,52 +49,22 @@ count_html = f"""  <div class="count glass">
     <div class="stripes short" style="margin-top:22px"></div>
   </div>
 """
-id_html = f"""  <div class="id glass">
-    <h1>{esc(name or handle)}</h1>
-    <div class="stripes" style="margin-top:14px"></div>
-    <div class="row"><span class="handle">@{esc(handle)}</span>{avatar}</div>
-    {f'<div class="bio">{esc(bio)}</div>' if bio else ''}
-    {f'<div class="created">Account created {esc(created)}</div>' if created else ''}
-    {contact}
-  </div>
-"""
-# Time-range switch for the first three numbers (90 days by default). The switch is drawn just above
-# the numbers, but its current value is read here so the numbers match it.
-WINDOWS = ["Last 30 days", "Last 90 days", "All time"]
-win = st.session_state.get("win") or "Last 90 days"
-_c = db.connect()
-_setting = lambda k: (lambda r: float(r[0]) if r and r[0] not in (None, "", "None") else None)(
-    _c.execute("SELECT value FROM settings WHERE key=?", (k,)).fetchone())
-_done = t[t["age_days"] >= 3]  # reels still collecting views are left out
-if win == "Last 30 days":
-    w_pool, w_label, w_views, w_vlabel = _done[_done["age_days"] <= 30], "last 30 days", views_30, v30_label
-elif win == "All time":
-    w_pool, w_label = (_done if len(_done) else t), "all time"
-    w_views, w_vlabel = _setting("views_all"), "Views, all time"
-else:
-    w_pool, w_label, w_views, w_vlabel = recent, recent_label, _setting("views_90d"), "Views in the last 90 days"
-_c.close()
-w_avg = w_pool[MAIN].mean() if len(w_pool) else None
-w_eng = w_pool["engagement_rate"].mean() if HAS_VIEWS and len(w_pool) else None
-_show = lambda v, f: f(v) if v is not None and v == v else "n/a"
+id_html = (f'<div class="id glass"><h1>{esc(name)}</h1><div class="stripes" style="margin-top:14px"></div>'
+           f'<div class="row"><span class="handle">@{esc(handle)}</span>{avatar}</div>'
+           + (f'<div class="bio">{bio}</div>' if bio else "")
+           + (f'<div class="created">Account created {esc(created)}</div>' if created else "")
+           + kit.contact + "</div>")
+
+WINDOWS = {"Last 30 days": 30, "Last 90 days": 90, "All time": None}
 
 
 def board_block():
     """The time-range switch sitting right above the numbers it controls."""
     with st.container(key="winbox"):
-        st.segmented_control("Time range", WINDOWS, default="Last 90 days", key="win", label_visibility="collapsed")
-        st.markdown(board_html, unsafe_allow_html=True)
+        win = st.segmented_control("Time range", list(WINDOWS), default="Last 90 days", key="win", label_visibility="collapsed")
+        show(kit.board(WINDOWS[win or "Last 90 days"]))
 
 
-board_html = f"""<div class="board glass{' five' if v30_label.startswith('Views in') else ''}">
-  <div><div class="v">{_show(w_avg, fmt_num)}</div><div class="k">Average {MAIN_L} per reel, {w_label}</div></div>
-  {f'<div><div class="v">{_show(w_eng, lambda x: f"{x:.1%}")}</div><div class="k">Engagement rate, {w_label}</div></div>' if HAS_VIEWS
-     else f'<div><div class="v">{len(w_pool)}</div><div class="k">Reels published, {w_label}</div></div>'}
-  <div><div class="v">{_show(w_views, fmt_num)}</div><div class="k">{w_vlabel}</div></div>
-  {f'<div><div class="v">{fmt_num(t[MAIN].sum())}</div><div class="k">Total {MAIN_L} across reels</div></div>' if v30_label.startswith("Views in") else ""}
-  <div><div class="v">{fmt_num(best_reel)}</div><div class="k">{MAIN_L.capitalize()} on top reel</div></div>
-</div>
-"""
 live_on = st.session_state.get("live_kit", False)
 if live_on:
     # Live count takes the place of the big follower number (switch is at the bottom of the page)
@@ -144,188 +80,29 @@ else:
     board_block()
 
 # ---------------- audience ----------------
-def change(p, prev_share):
-    """Month-over-month change in percentage points; green arrow only when it went up."""
-    if prev_share is None:
-        return ""
-    d = round((p - prev_share) * 100)
-    if d > 0:
-        return f'<span class="chg"><span class="up">&#9650;</span> +{d} pts</span>'
-    return f'<span class="chg">{"no change" if d == 0 else f"{d} pts"}</span>'
-
-
-def bars(df: pd.DataFrame, label_map=None, top=6, by_value=True) -> str:
-    if by_value:
-        df = df.sort_values("value", ascending=False).head(top)
-    b = df["breakdown"].iloc[0]
-    total = demo_totals[b]
-    pshare = prev_share.get(b)
-    peak = df["value"].max()
-    rows = []
-    for _, r in df.iterrows():
-        lbl = label_map.get(r["label"], r["label"]) if label_map else r["label"]
-        lbl = str(lbl).split(",")[0]
-        p, w = r["value"] / total, r["value"] / peak
-        rows.append(f'<div class="row"><span class="lbl">{esc(str(lbl))}</span>'
-                    f'<span class="track"><span class="fill" style="width:{w*100:.1f}%;display:block"></span></span>'
-                    f'<span class="pct">{"<1%" if p < .005 else f"{p:.0%}"}</span>'
-                    + (change(p, pshare.get(r["label"], 0.0)) if pshare is not None else "") + "</div>")
-    return f'<div class="bars{" mom" if pshare is not None else ""}">' + "".join(rows) + "</div>"
-
-
-# Audience breakdowns: viewers this month (accounts reached) or followers, picked with a switch.
-_all_demo = demo
-_has_viewers = not demo.empty and demo["breakdown"].str.startswith("viewers:").any()
-_has_followers = not demo.empty and (~demo["breakdown"].str.contains(":")).any()
-
-
-def whole_percents(shares):
-    """Round shares to whole percents that add up to exactly 100 (largest remainder)."""
-    raw = [s * 100 for s in shares]
-    out = [int(r) for r in raw]
-    for i in sorted(range(len(raw)), key=lambda i: raw[i] - out[i], reverse=True)[:100 - sum(out)]:
-        out[i] += 1
-    return out
-
-
-class CountryNames(dict):
-    """Two-letter country code -> full name (falls back to the code)."""
-    def __bool__(self):  # an empty dict is falsy, which would skip the lookup
-        return True
-
-    def get(self, code, default=None):
-        try:
-            import pycountry
-            c = pycountry.countries.get(alpha_2=code)
-            if not c:
-                return default or code
-            return getattr(c, "common_name", None) or c.name
-        except Exception:
-            return default or code
-
-
-def full_totals(d: pd.DataFrame) -> dict:
-    """Instagram only lists the top 45 cities/countries, so shares use the whole audience
-    (the gender or age breakdown covers everyone) rather than the sum of the listed rows."""
-    sums = d.groupby("breakdown")["value"].sum().to_dict()
-    whole = sums.get("gender") or sums.get("age")
-    return {b: (whole if whole and b in ("city", "country") else s) for b, s in sums.items()}
-
-
-prev_month = (pd.Timestamp.today().to_period("M") - 1).strftime("%Y-%m")
-# Viewers "all time": Instagram only gives this week or this month, so add up every month the sync has saved.
-_conn = db.connect()
-_monthly = pd.read_sql("SELECT month, audience, breakdown, label, value FROM demographics_monthly", _conn)
-_conn.close()
-_vm = _monthly[_monthly["audience"] == "viewers"]
-viewers_all = _vm.groupby(["breakdown", "label"], as_index=False)["value"].sum()
-viewers_since = pd.Period(_vm["month"].min()).strftime("%B %Y") if not _vm.empty else None
-_has_viewers = not viewers_all.empty
-if _has_viewers or _has_followers:
+AUDIENCES = {"Followers": "followers", "Viewers, all time": "viewers"}
+options = [name for name, who in AUDIENCES.items() if who in kit.audiences]
+if options:
     st.markdown("## Who's watching")
-    options = (["Followers"] if _has_followers else []) + (["Viewers, all time"] if _has_viewers else [])
-    pick = st.segmented_control("Audience", options, default=options[0], key="aud",
-                                label_visibility="collapsed") or options[0]
-    audience = "followers" if pick == "Followers" else "viewers"
-    if audience == "viewers":
-        demo = viewers_all
-        demo_lede = (f"Everyone who viewed your posts and reels since {viewers_since}, added up month by month "
-                     "(Instagram only reports viewers one month at a time).")
-        prev_share = {}
-    else:
-        demo = _all_demo[~_all_demo["breakdown"].str.contains(":")]
-        demo_lede = "Your followers, as reported by Instagram."
-        _prev = _monthly[(_monthly["month"] == prev_month) & (_monthly["audience"] == "followers")]
-        _ptot = full_totals(_prev) if not _prev.empty else {}
-        prev_share = {b: (g.set_index("label")["value"] / _ptot[b]).to_dict() for b, g in _prev.groupby("breakdown")}
-    demo_lede += " Country shares are out of the whole audience; Instagram lists the top 45 countries."
-    if audience == "followers":
-        demo_lede += (f" Changes compare with {pd.Period(prev_month).strftime('%B')}." if prev_share else
-                      " Month-over-month changes appear once last month's numbers are saved.")
-else:
-    demo = demo.iloc[0:0]
-    prev_share = {}
-if not demo.empty:
-    demo_totals = full_totals(demo)
-    st.markdown(f'<p class="lede">{demo_lede}</p>', unsafe_allow_html=True)
-    # Top countries (top left), gender (bottom left), age down the whole right side at the same height
-    left_html, age_html = "", ""
-    if "country" in demo_totals:
-        names = CountryNames()
-        left_html += ('<h3>Top countries</h3><div class="glass panel">'
-                      + bars(demo[demo["breakdown"] == "country"], names, top=5) + "</div>")
-    if "gender" in demo_totals:
-        g = demo[demo["breakdown"] == "gender"].set_index("label")["value"]
-        parts = [("Women", "F", LANE), ("Men", "M", MOSS), ("Not specified", "U", RULE)]
-        shares = [g.get(code, 0) / g.sum() for _, code, _ in parts]
-        pcts = whole_percents(shares)
-        pg = prev_share.get("gender")
-        bar = "".join(f'<span style="width:{s*100:.2f}%;background:{col}"></span>' for (_, _, col), s in zip(parts, shares))
-        info = ('<span class="info" tabindex="0" role="note" '
-                'aria-label="Not specified is people who haven&#39;t shared a gender with Instagram.">i'
-                '<span class="tip" aria-hidden="true">"Not specified" is people who haven\'t shared a gender with Instagram.</span></span>')
-        legend = " &nbsp;&nbsp; ".join(
-            f'<span style="white-space:nowrap"><i style="background:{col}"></i>{name} {p}%'
-            f'{info if code == "U" else ""}{change(s, pg.get(code, 0.0)) if pg else ""}</span>'
-            for (name, code, col), s, p in zip(parts, shares, pcts))
-        left_html += (f'<h3>Gender</h3><div class="glass panel"><div class="split">{bar}</div>'
-                      f'<div class="legend">{legend}</div></div>')
-    if "age" in demo_totals:
-        age = demo[demo["breakdown"] == "age"].sort_values("label")
-        age_html = '<h3>Age</h3><div class="glass panel">' + bars(age, by_value=False) + "</div>"
-    st.markdown(f'<div class="demo-grid"><div class="demo-left">{left_html}</div><div class="demo-age">{age_html}</div></div>',
-                unsafe_allow_html=True)
-    _c = db.connect()
-    _ref = _c.execute("SELECT value FROM settings WHERE key=?", (f"demo_refreshed_{audience}",)).fetchone()
-    _c.close()
-    if _ref and _ref[0]:
-        st.markdown(f'<p class="note" style="margin-top:22px">Instagram last updated these numbers on '
-                    f'{pd.Timestamp(_ref[0]):%B %-d, %Y}. It recalculates audience breakdowns on its own schedule, '
-                    "usually every few days.</p>", unsafe_allow_html=True)
+    pick = options[0]
+    if len(options) > 1:
+        pick = st.segmented_control("Audience", options, default=pick, key="aud", label_visibility="collapsed") or pick
+    show(kit.audience(AUDIENCES[pick]))
 
-# ---------------- top reels ----------------
+# ---------------- reels ----------------
 st.markdown("## Top reels")
 top_range = st.segmented_control("Top reels range", ["All time", "Last 90 days"], default="All time",
-                                 key="top_range", label_visibility="collapsed") or "All time"
-pool_top = t if top_range == "All time" else t[t["age_days"] <= 90]
-st.markdown(f'<p class="lede">Most-{"viewed" if HAS_VIEWS else "liked"} reels'
-            f'{"" if top_range == "All time" else " posted in the last 90 days"}.</p>', unsafe_allow_html=True)
-top = pool_top.sort_values(MAIN, ascending=False).head(6)
-if top.empty:
-    st.markdown('<p class="lede">No reels posted in the last 90 days.</p>', unsafe_allow_html=True)
-cards = []
-blooms = ["30% 25%", "70% 30%", "25% 70%", "65% 65%", "45% 20%", "20% 45%"]
-for i, (_, r) in enumerate(top.iterrows()):
-    has_img = isinstance(r["thumbnail_url"], str) and bool(r["thumbnail_url"])
-    thumb = (f'<img src="{esc(r["thumbnail_url"])}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' if has_img else
-             f'<div class="ph">{esc(r["title"])}</div>')
-    style = "" if has_img else (f'style="background: radial-gradient(55% 45% at {blooms[i % 6]}, #CDB592, transparent 70%),'
-                                f' radial-gradient(70% 60% at {blooms[(i + 3) % 6]}, #7F9470, transparent 72%), #C9D2B8"')
-    caption = f"{esc(r['title'])}, {r['posted_at']:%b %-d}" if has_img else f"Posted {r['posted_at']:%b %-d}"
-    badge = '<span class="best">Top reel</span>' if i == 0 else ""
-    cards.append(f"""
-<a class="reel" href="{esc(r['permalink'] or '#')}" target="_blank" rel="noopener">
-  <div class="thumb" {style}>{thumb}{badge}</div>
-  <div class="card glass"><div class="meta"><div><b>{fmt_num(r[MAIN])}</b><span>{MAIN_L}</span></div>
-       <div style="text-align:right"><b>{f"{r['engagement_rate']:.1%}" if HAS_VIEWS else fmt_num(r['comments'])}</b><span>{"engagement" if HAS_VIEWS else "comments"}</span></div></div>
-  <div class="t">{caption}</div></div>
-</a>""")
-st.markdown('<div class="reels">' + "".join(cards) + "</div>", unsafe_allow_html=True)
+                                 key="top_range", label_visibility="collapsed")
+show(kit.top_reels(90 if top_range == "Last 90 days" else None))
 
-# ---------------- brand partnerships ----------------
-# Brand names only; sponsored-reel stats live on the Analytics page, never on the media kit
-try:
-    partners = [b for b in json.loads((Path(__file__).parent / "partners.json").read_text()).get("brands", []) if b]
-except (OSError, ValueError):
-    partners = []
-if partners:
-    st.markdown("## Brand partnerships")
-    st.markdown(f'<p class="lede">Brands @{esc(handle)} has partnered with.</p><ul class="brands">'
-                + "".join(f"<li>{esc(b)}</li>" for b in partners) + "</ul>", unsafe_allow_html=True)
+# ---------------- brands ----------------
+for title, part in (("Brand results", kit.brand_results()), ("Brand partnerships", kit.brand_partnerships()),
+                    ("Work with me", kit.work_with_me())):
+    if part:
+        st.markdown(f"## {title}")
+        show(part)
 
-updated = snaps["captured_date"].max()
-st.markdown(f'<div class="foot">Numbers come directly from the Instagram API and update daily. '
-            f'Last updated {updated:%B %-d, %Y}.</div>', unsafe_allow_html=True)
+show(kit.foot())
 
 # ---------------- live follower count (off by default, switch at the very bottom) ----------------
 st.toggle("Show live follower count", value=False, key="live_kit",
