@@ -191,36 +191,43 @@ a {{ color: {FERNB}; }}
 .board > div + div {{ padding-left: 20px; border-left: 1px solid {RULE_C}; }}
 .board .v {{ font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 700; line-height: 1; letter-spacing: -.045em; color: {MIST}; }}
 .board .k {{ color: {STONE}; font-size: .9rem; margin-top: 10px; }}
-.board.five {{ grid-template-columns: repeat(5, minmax(0, 1fr)); }}
-.board.five .v {{ font-size: clamp(1.8rem, 3.2vw, 2.7rem); }}
+.board.six {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
+.board.six > div:nth-child(3n+1) {{ border-left: 0; padding-left: 0; }}
+.board.six > div:nth-child(n+4) {{ border-top: 1px solid {RULE_C}; }}
+.chg {{ display:inline-flex; align-items:center; gap: 3px; margin-top: 8px; font-size:.86rem; font-weight: 600; line-height: 1; }}
+.chg.up {{ color:{FERNB}; margin-right: 0; }} .chg.down {{ color:{LAMP}; }} .chg.flat {{ color:{STONE}; font-weight: 500; }}
+.chg span[aria-hidden] {{ font-size:.7rem; }}
+.sr {{ position:absolute; width:1px; height:1px; overflow:hidden; clip: rect(0 0 0 0); white-space:nowrap; }}
 .board .d {{ color: {FERNB}; font-size: .85rem; margin-top: 4px; }}
 
-/* Reel cards */
+/* Reel cards: a tap opens the reel's pop-up. Both show the cover kept in --cover. */
 .reels {{ display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 28px 20px; align-items: start; }}
-.reel {{ text-decoration:none !important; color:{MIST} !important; display:block; }}
-.reel .thumb {{ aspect-ratio: 4/5; position: relative; overflow:hidden; background: linear-gradient(180deg, #1C2620, #0F1612) !important; border: 0; }}
-.reel .thumb img {{ width:100%; height:100%; object-fit:cover; display:block; }}
-.reel .thumb .ph {{ position:absolute; inset:auto 14px 14px 14px; color:{MIST}; font-weight: 700; font-size: 1.2rem; line-height: 1.1; letter-spacing: -.03em; }}
-.reel .best {{ position:absolute; top:0; left:0; background:{LAMP}; color:{ABYSS}; font-size:.78rem; font-weight:700; padding: 5px 10px; border: 0; }}
-.reel .card {{ background: none !important; border: 0 !important; border-top: 1px solid {RULE_C} !important; margin-top: 10px; }}
+.reel {{ display:block; width:100%; padding:0; border:0; background:none; color:{MIST}; font: inherit; text-align:left; cursor:pointer; }}
+.thumb {{ aspect-ratio: 4/5; position:relative; overflow:hidden; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  background: var(--cover, none) center / cover no-repeat, radial-gradient(45% 30% at 50% 22%, rgba(211,219,207,.12), transparent 70%),
+              linear-gradient(180deg, #1C2620, #0F1612); }}
+.reel:hover .thumb {{ filter: brightness(1.08); }}
+.reel .badge {{ position:absolute; top:0; left:0; background:{LAMP}; color:{ABYSS}; font-size:.78rem; font-weight:700; padding: 5px 10px; }}
+.reel .card {{ background:none; border:0; border-top: 1px solid {RULE_C}; margin-top: 10px; }}
 .reel .meta {{ display:flex; justify-content: space-between; padding: 10px 0 2px; }}
 .reel .meta b {{ font-size: 1.6rem; font-weight: 700; letter-spacing: -.04em; line-height: 1; display:block; color: {MIST}; }}
 .reel .meta span {{ color:{STONE}; font-size:.82rem; }}
-.reel .t {{ padding: 6px 0 0; color:{STONE}; font-size:.9rem; }}
+.reel .meta .end {{ text-align:right; }}
+.reel .t {{ padding: 6px 0 0; color:{STONE}; font-size:.9rem; overflow-wrap:anywhere; }}
+/* Brand results: three numbers under each sponsored reel */
+.results .who {{ padding: 12px 0 0; }}
+.results .who b {{ display:block; font-size: 1.2rem; letter-spacing: -.02em; }}
+.results .who span, .results dt {{ color:{STONE}; font-size:.82rem; font-weight: 400; }}
+.results dl {{ display:grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; margin: 12px 0 0; }}
+.results dl > div {{ display:flex; flex-direction:column; }}
+.results dd {{ margin:0; font-size: 1.4rem; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; }}
 
 /* Bars */
 .panel {{ padding: 18px 20px 20px; }}
 .demo-grid {{ display:grid; grid-template-columns: 1fr 1fr; gap: 0 48px; align-items: stretch; }}
-.demo-left h3 + .glass + h3 {{ margin-top: 22px; }}
+.demo-left > .glass + * {{ margin-top: 12px; }}  /* Streamlit puts each heading in a box of its own */
 .demo-age {{ display:flex; flex-direction:column; }}
-.info {{ position: relative; display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px;
-  margin-left: 6px; border: 1px solid currentColor; border-radius: 50%; font: italic 600 .62rem/1 Georgia, serif;
-  color: {STONE}; cursor: help; vertical-align: 1px; outline-offset: 2px; }}
-.info:hover, .info:focus-visible {{ color: {MIST}; }}
-.info .tip {{ position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(-50%, 4px); width: max-content; max-width: 240px;
-  padding: 8px 11px; background: #1C2620; border: 1px solid {RULE_C}; color: {MIST}; font: normal 400 .8rem/1.35 '{FONT}', 'Helvetica Neue', Arial, sans-serif;
-  white-space: normal; text-align: left; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 50; }}
-.info:hover .tip, .info:focus .tip {{ opacity: 1; transform: translate(-50%, 0); }}
+p.audline {{ margin: 0 0 .5rem; font-size: clamp(1.3rem, 2.6vw, 1.8rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.5; }}
 .demo-left .panel > :last-child {{ margin-bottom: 0 !important; }}
 .demo-age .panel {{ flex: 1; display:flex; flex-direction:column; }}
 .demo-age .bars {{ flex: 1; display:flex; flex-direction:column; justify-content: space-around; }}
@@ -228,22 +235,25 @@ a {{ color: {FERNB}; }}
 .bars .row {{ display:grid; grid-template-columns: 9rem 1fr 3.4rem; gap: 14px; align-items:center; margin: 10px 0; }}
 .bars .lbl {{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }}
 .bars .track {{ height: 4px; background: {IVY}; }}
-.bars .fill {{ height:100%; background: {FERNB}; }}
+.bars .fill {{ display:block; height:100%; background: {FERNB}; }}
 .bars .pct {{ text-align:right; color:{STONE}; font-size:.92rem; }}
-.bars.mom .row {{ grid-template-columns: 9rem 1fr 3.2rem 5.2rem; }}
-.chg {{ color:{STONE}; font-size:.82rem; text-align:right; white-space:nowrap; margin-left: 6px; }}
 .up {{ color: #7CC47F; margin-right: 4px; }}
-.lm {{ color:{STONE}; font-size:.85rem; margin-top: 6px; }}
-.split {{ display:flex; height: 6px; margin: 10px 0 10px; }}
-.legend {{ color:{STONE}; font-size:.9rem; }}
+.split {{ display:flex; height: 8px; margin: 6px 0 10px; }}
+.legend {{ display:flex; flex-wrap:wrap; gap: 4px 14px; color:{STONE}; font-size:.92rem; }}
 .legend i {{ display:inline-block; width:10px; height:10px; margin-right:6px; }}
 /* Brand partnerships: names only */
 ul.brands, ul.brands li {{ margin-left: 0 !important; padding-left: 0 !important; }}
 ul.brands li {{ margin: 0 !important; }}
-.brands {{ list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+.brands {{ list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   border-top: 1px solid {RULE_C}; }}
 .brands li {{ padding: 20px 4px; border-bottom: 1px solid {RULE_C}; font-weight: 700; font-size: clamp(1.15rem, 2vw, 1.4rem);
   letter-spacing: -.02em; text-transform: uppercase; color: {MIST}; }}
+/* Work with me */
+.services {{ margin: 22px 0 0; border-top: 1px solid {RULE_C}; }}
+.services > div {{ display:grid; grid-template-columns: 14rem minmax(0,1fr); gap: 20px; padding: 18px 0; border-bottom: 1px solid {RULE_C}; }}
+.services dt {{ font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; }}
+.services dd {{ margin: 0; color:{STONE}; max-width: 60ch; }}
+p.svc-note {{ margin: 18px 0 0; }}
 .foot {{ color:{STONE}; font-size:.85rem; margin-top: 4.5rem; padding-top: 14px; border-top:1px solid {RULE_C}; }}
 
 /* Streamlit widgets */
@@ -271,6 +281,27 @@ table.ms th:first-child {{ width: 34%; padding-left: 0; }}
 table.ms td {{ font-size: 1.15rem; font-weight: 700; letter-spacing: -.03em; color:{MIST}; }}
 table.ms .na {{ font-size:.78rem; font-weight: 400; color:{STONE}; letter-spacing: 0; }}
 .note {{ color:{STONE}; font-size:.82rem; margin-top:10px; }}
+
+/* Media kit: a reel's numbers, opened by the browser itself. Its height is a share (%) of what is on the screen, and on phones it is a
+   sheet at the bottom, so Close stays clear of the address bar. The bar with Close stays put while the rest scrolls. */
+.popup {{ width: min(720px, calc(100vw - 24px)); max-height: calc(100% - 32px); margin:auto; padding:0; overflow-y:auto; overscroll-behavior: contain;
+  background:{CANOPY}; color:{MIST}; border: 1px solid {RULE_C}; line-height: 1.5; }}
+.popup::backdrop {{ background: rgba(6,9,7,.72); }}
+@supports not selector(:popover-open) {{ .popup {{ display:none; }} }}
+.popup .mbar {{ position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap: 16px; padding: 10px 10px 10px 26px;
+  background:{CANOPY}; border-bottom: 1px solid {RULE_C}; color:{STONE}; font-size:.9rem; }}
+.popup .close {{ flex:none; padding: 6px 14px; border:0; background:{MIST}; color:{ABYSS}; font: inherit; font-weight: 600; cursor:pointer; }}
+.popup .mbody {{ padding: 24px 26px 26px; }}
+.popup .mhead {{ display:grid; grid-template-columns: 96px minmax(0,1fr); gap: 18px; align-items:start; margin-bottom: 18px; }}
+.popup .cap {{ margin: 0 0 8px; overflow-wrap:anywhere; max-height: 9.5em; overflow-y:auto; }}
+.popup .mhead a {{ color:{FERNB}; text-underline-offset: 3px; }}
+.popup table.ms tr {{ border: 0; }}
+.popup table.ms th, .popup table.ms td {{ border: 0; border-bottom: 1px solid {RULE_C}; font-feature-settings: normal; }}
+.popup h3 {{ margin-top: 8px; }}
+.popup p.note, .panel p.note {{ font-size:.82rem; margin: 10px 0 0; }}
+p.note.refreshed {{ font-size:.82rem; margin-top: 22px; }}
+svg.chart {{ width:100%; height:auto; display:block; overflow:visible; }}
+svg.chart text {{ font-family: '{FONT}', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; fill:{STONE}; }}
 
 /* Calendar day list & summaries */
 .daycard {{ display:grid; grid-template-columns: 84px 1fr; gap: 16px; padding: 14px 0; background: none !important; border: 0 !important; border-bottom: 1px solid {RULE_C} !important; }}
@@ -389,22 +420,31 @@ table.ms .na {{ font-size:.78rem; font-weight: 400; color:{STONE}; letter-spacin
   .board {{ grid-template-columns: repeat(2, 1fr); }}
   .board > div:nth-child(3) {{ border-left:none; padding-left: 0; }}
   .board > div:nth-child(n+3) {{ border-top: 1px solid {RULE_C}; }}
-  .board.five {{ grid-template-columns: repeat(2, 1fr); }}
-  .board.five > div:nth-child(5) {{ grid-column: span 2; border-left: none; padding-left: 0; }}
+  .board.six {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+  .board.six > div:nth-child(n) {{ border-left: 1px solid {RULE_C}; padding-left: 20px; }}
+  .board.six > div:nth-child(odd) {{ border-left: 0; padding-left: 0; }}
+  .board.six > div:nth-child(n+3) {{ border-top: 1px solid {RULE_C}; }}
   .reels {{ grid-template-columns: repeat(2, minmax(0,1fr)); gap: 22px 12px; }}
+  .reels.results {{ grid-template-columns: 1fr; gap: 0; }}
+  .results .reel {{ display:grid; grid-template-columns: 104px minmax(0,1fr); gap: 16px; align-items:center; padding: 16px 0; border-top: 1px solid {RULE_C}; }}
+  .results .card {{ border-top: 0; margin-top: 0; }}
+  .services > div {{ grid-template-columns: 1fr; gap: 4px; }}
   .demo-grid {{ grid-template-columns: 1fr; }}
   .demo-age .bars .row {{ margin: 10px 0; }}
-  .info .tip {{ left: auto; right: -8px; transform: translate(0, 4px); }}
-  .info:hover .tip, .info:focus .tip {{ transform: none; }}
-  .bars .row {{ grid-template-columns: 7rem 1fr 2.8rem; }}
-  .bars.mom .row {{ grid-template-columns: 6rem 1fr 2.6rem 4.6rem; }}
+  .brands {{ grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }}
+  .demo-age {{ margin-top: 12px; }}
+  .bars .row {{ grid-template-columns: 7.8rem 1fr 3rem; }}
   .rl {{ grid-template-columns: 1fr 4.4rem 4.4rem; }}
   .ps {{ grid-template-columns: minmax(0,1.5fr) repeat(3, minmax(0,1fr)); padding: 10px 12px; font-size: .88rem; }}
   .ps .hide-sm {{ display:none; }}
   .rl .hide-sm {{ display:none; }}
   table.ms th, table.ms td {{ padding: 8px 3px; font-size:.82rem; }}
   table.ms td {{ font-size: .98rem; }}
+  .popup {{ width:100%; max-width:100%; max-height: 88%; margin: auto 0 0; border-width: 1px 0 0; }}
+  .popup .mbar {{ padding-left: 16px; }}
+  .popup .mbody {{ padding: 18px 16px 72px; }}
 }}
+@media (max-width: 760px), (pointer: coarse) {{ .popup .close {{ min-height: 44px; padding: 0 20px; }} }}
 /* stories */
 .sday {{ margin-top: 26px; }}
 .sday-h {{ display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding-bottom: 10px; border-bottom: 1px solid {RULE_C}; }}
