@@ -1,4 +1,6 @@
 """Which Instagram account a key belongs to. Meta hands out several kinds, and they cannot all look it up the same way."""
+import pytest
+
 import db
 import sync
 from ig_client import FB_HOST, InstagramClient, InstagramError
@@ -49,3 +51,18 @@ def test_the_sync_remembers_the_account_for_the_next_key(conn, instagram, monkey
     instagram.uid = "me"  # an Instagram Login key does not say which account it is
     sync.run_sync(log=quiet)
     assert given == [None, ACCOUNT, ACCOUNT] and db.get_setting(conn, "account_id") == ACCOUNT
+
+
+def test_the_live_count_reads_the_same_account_as_the_sync(conn, monkeypatch):
+    """One key can open several accounts. Taking the first one listed showed another account's followers."""
+    pytest.importorskip("streamlit")
+    import live
+    other = "17840000000000002"
+    meta(monkeypatch, ("me", {"id": USER}),
+         ("me/assigned_instagram_accounts", {"data": [{"id": other}, {"id": ACCOUNT}]}),
+         (ACCOUNT, {"id": ACCOUNT, "username": "someone", "followers_count": 60277}),
+         (other, {"id": other, "username": "another", "followers_count": 1163}))
+    db.set_setting(conn, "account_id", ACCOUNT)
+    live._account.clear()
+    live._count.clear()
+    assert live._live_count("EAAtest") == 60277

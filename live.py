@@ -5,11 +5,13 @@ Streamlit secret. The token stays on the server; it is never sent to the browser
 """
 import html
 import random
+from contextlib import closing
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import streamlit as st
 
+import db
 from ig_client import InstagramClient, InstagramError
 from shared import cfg
 from sync import clean_token, describe_token
@@ -46,7 +48,9 @@ def confetti_html(milestone: int, nonce: int = 0) -> str:
 def _account(token: str) -> tuple[str, str]:
     """Look up which API host and Instagram account this token reads, once per token.
     Only plain strings are cached, so a redeploy (which reloads the code) can't leave a stale object behind."""
-    c = InstagramClient(token)
+    with closing(db.connect()) as conn:
+        known = db.get_setting(conn, "account_id")  # a key can open several accounts: read the one the sync reads
+    c = InstagramClient(token, account=known)
     c.connect()
     return c.host, c.uid
 
