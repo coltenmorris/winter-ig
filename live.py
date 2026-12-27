@@ -52,6 +52,8 @@ def _account(token: str) -> tuple[str, str]:
         known = db.get_setting(conn, "account_id")  # a key can open several accounts: read the one the sync reads
     c = InstagramClient(token, account=known)
     c.connect()
+    if known and c.uid not in (known, "me"):  # "me": an Instagram Login key, which only ever opens one account
+        raise InstagramError("The account could not be opened just now.")
     return c.host, c.uid
 
 

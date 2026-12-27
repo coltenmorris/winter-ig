@@ -66,3 +66,17 @@ def test_the_live_count_reads_the_same_account_as_the_sync(conn, monkeypatch):
     live._account.clear()
     live._count.clear()
     assert live._live_count("EAAtest") == 60277
+
+
+def test_the_live_count_never_falls_back_to_another_account(conn, monkeypatch):
+    """When Instagram fails for a moment, the count pauses. It must not switch to the other account's number."""
+    pytest.importorskip("streamlit")
+    import live
+    other = "17840000000000002"
+    meta(monkeypatch, ("me", {"id": USER}), ("me/assigned_instagram_accounts", {"data": [{"id": other}]}),
+         (other, {"id": other, "username": "another", "followers_count": 1163}))
+    db.set_setting(conn, "account_id", ACCOUNT)
+    live._account.clear()
+    live._count.clear()
+    with pytest.raises(InstagramError):
+        live._live_count("EAAtest")
