@@ -34,11 +34,25 @@ def test_a_key_that_cannot_look_the_account_up_opens_the_one_known_from_before(m
     assert client.connect() == FB_HOST and client.uid == ACCOUNT
 
 
-def test_a_key_for_another_account_is_not_held_to_the_old_one(monkeypatch):
+def test_a_known_account_that_fails_is_never_swapped_for_another(monkeypatch):
+    """A key can open several accounts. If Instagram fails for a moment, the sync must stop, not save another account's numbers."""
     meta(monkeypatch, ("me", {"id": USER}), ("me/assigned_instagram_accounts", {"data": [{"id": "17840000000000002"}]}))
     client = InstagramClient("EAAtest", account=ACCOUNT)
-    client.connect()
-    assert client.uid == "17840000000000002"
+    with pytest.raises(InstagramError, match=ACCOUNT):
+        client.connect()
+    assert client.uid != "17840000000000002"
+
+
+def test_a_failed_sync_leaves_the_saved_account_and_numbers_alone(conn, monkeypatch):
+    meta(monkeypatch, ("me", {"id": USER}), ("me/assigned_instagram_accounts", {"data": [{"id": "17840000000000002"}]}),
+         ("17840000000000002", {"id": "17840000000000002", "username": "another", "followers_count": 1163, "follows_count": 1, "media_count": 1}))
+    monkeypatch.setattr(sync, "get_token", lambda conn: "EAAtest")
+    db.set_setting(conn, "account_id", ACCOUNT)
+    before = "\n".join(conn.iterdump())
+    with pytest.raises(InstagramError):
+        sync.run_sync(log=lambda *_: None)
+    assert sync.sync_stories(conn, log=lambda *_: None) == 0  # says so in the log and saves nothing
+    assert "\n".join(conn.iterdump()) == before
 
 
 def test_the_sync_remembers_the_account_for_the_next_key(conn, instagram, monkeypatch):

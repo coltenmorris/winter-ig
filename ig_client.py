@@ -103,7 +103,9 @@ class InstagramClient:
             try:
                 return self._get(self.known, {"fields": "id,username"}, host=FB_HOST)["id"]
             except InstagramError as e:
-                tried.append(f"known account: {e}")
+                # Never move on to another account: a key can open several, and their numbers would be mixed up
+                raise InstagramError(f"Could not open the saved Instagram account {self.known}: {e}. To read another "
+                                     "account on purpose, first remove account_id from the settings in ig_analytics.db.")
         # 0) Page access token (never expires): the Page itself points to its Instagram account
         try:
             pg = self._get("me", {"fields": "instagram_business_account"}, host=FB_HOST)
